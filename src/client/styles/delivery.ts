@@ -33,7 +33,7 @@ export const deliveryStyles = `
 .cete_csv tr:first-child { background: var(--cete-subtle); font-weight: 600; }
 @container (max-width: 760px) {
   .cete_folder_switch > span { max-width: 10ch; }
-  .cete_composer_tools .cete_shortcut { display: none; }
+  .cete_composer_tools:has(.cete_shortcut:not(.cete_quick_tool), .cete_dispatch_tag) .cete_project_access:not(.cete_folder_switch) > span { display: none; }
 }
 @container (min-width: 460px) and (max-width: 580px) {
   .cete_project_access.cete_folder_switch { width: auto; }

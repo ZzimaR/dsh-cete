@@ -22,6 +22,7 @@ try {
     return '已更新 ' + String.fromCharCode(96) + 'src/demo.ts' + String.fromCharCode(96) + ' 和 [库存清单](src/items.csv)'
   })
   const role = store.saveBot({ name: 'Project tester', mode: 'agent' })
+  store.saveBot({ name: 'Project team', kind: 'room', roomMode: 'once', memberIds: [role.id] })
   const session = store.createSession(role.id, { title: 'First project', project: { cwd: alpha } })
   await runtime.ask({ botIdOrName: role.id, sessionId: session.id, text: 'Update the report' })
   store.configureSession(role.id, session.id, { permission: 'workspace-write' })
@@ -100,6 +101,12 @@ try {
     await change.click()
     await preview.getByText('只读', { exact: true }).waitFor()
     assert.equal(await preview.getByText('撤销此文件').count(), 0)
+    await page.keyboard.press('Escape')
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(975, 800))
+    await page.locator('.cete_item').filter({ hasText: 'Project team' }).first().click()
+    await page.getByRole('button', { name: '本条安排' }).click()
+    await page.getByText('交付验收', { exact: true }).waitFor()
+    await shot('dispatch')
     assert.deepEqual(errors, [])
     console.log('Project switching, permissions, notes, preview, CSV, undo and replay OK')
   } catch (e) {
