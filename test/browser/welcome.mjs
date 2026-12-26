@@ -12,11 +12,12 @@ try {
     if (request.method() === 'POST' && /\/api\/cete\/(send|outbox|team-draft)/.test(request.url())) sent.push(request.url())
   })
   await page.goto(process.env.CETE_WEB_URL)
-  const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
+  // The optional sign-in sheet also has a Continue button, disabled without credentials.
+  const proceed = page.getByRole('button', { name: /^(Continue|继续)$/, disabled: false }).first()
   await proceed.click({ timeout: 2500 }).catch(() => {})
   const mask = page.locator('[role=presentation] > [aria-hidden=true]').first()
   await page.addLocatorHandler(mask, async () => {
-    if (await proceed.isVisible()) await proceed.click()
+    if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
     else await mask.click({ position: { x: 4, y: 4 } })
   }, { noWaitAfter: true })
   await page.getByRole('button', { name: 'Cete', exact: true }).first().click()
