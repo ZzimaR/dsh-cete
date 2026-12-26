@@ -181,7 +181,7 @@ async function checkGuide(browser, room, bots) {
     await editor.getByText('共享工作目录', { exact: true }).waitFor()
     await editor.getByRole('button', { name: '关闭', exact: true }).click()
     await openUtility(shell, '使用指南')
-    await shell.locator('[data-mode=review]').click()
+    await shell.locator('.cete_guide [data-mode=review]').click()
     await shell.locator('.cete_dispatch_tag').first().waitFor()
     assert.equal(await shell.locator('.cete_check_help[open]').count(), 0)
     assert.equal((await input.inputValue()).split('@').length, 3)
