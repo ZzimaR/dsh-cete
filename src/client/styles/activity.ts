@@ -194,15 +194,18 @@ export const activityStyles = `
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  min-width: 0;
   width: 100%;
   max-width: 980px;
 }
 .cete_cfg_inline_tool .cete_usage {
   height: auto;
+  min-width: 0;
+  max-width: 100%;
   overflow: visible;
 }
 .cete_cfg_inline_tool .cete_usage_head { display: none; }
-.cete_cfg_inline_tool .cete_usage_scroll { padding: 0; overflow: visible; }
+.cete_cfg_inline_tool .cete_usage_scroll { padding: 0; min-width: 0; max-width: 100%; overflow: visible; }
 .cete_cfg_inline_tool .cete_scroll { padding: 0; overflow: visible; }
 .cete_cfg_inline_tool .cete_guide { margin: 0; max-width: 820px; }
 .cete_cfg_inline_tool .cete_guide > header { display: none; }
