@@ -1,3 +1,4 @@
+import { prepareCouncil } from './starter-fixture.mjs'
 import { openUtility } from './navigation.mjs'
 // Comprehensive Browser E2E suite for P1 + P2 features & edge cases.
 import assert from 'node:assert/strict'
@@ -23,6 +24,7 @@ try {
 
   await page.goto(url)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+  await prepareCouncil(page)
   const hostMask = page.locator('[role=presentation] > [aria-hidden=true]').first()
   await page.addLocatorHandler(hostMask, async () => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
@@ -36,7 +38,7 @@ try {
   const moby = bots.find(b => b.name === 'Moby')
   const orca = bots.find(b => b.name === 'Orca')
   const room = bots.find(b => b.name === '鲸群议会')
-  assert.ok(moby && orca && room, 'Seeded bots Moby, Orca, and room must exist')
+  assert.ok(moby && orca && room, 'Council fixture must include Moby, Orca and the room')
 
   // Mock Moby messages + delete + send to test Edit & Resend, Regenerate, Single Delete, and Task-list Markdown
   let mobyMessages = [

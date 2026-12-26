@@ -1,3 +1,4 @@
+import { prepareCouncil } from './starter-fixture.mjs'
 import { openUtility } from './navigation.mjs'
 // Run against a disposable DSH Web profile with the candidate installed.
 import assert from 'node:assert/strict'
@@ -153,7 +154,7 @@ async function checkGuide(browser, room, bots) {
     await openWorkbench(page, shell)
     await shell.locator('.cete_item').filter({ hasText: room.name }).click()
     await shell.locator('.cete_starters').waitFor()
-    const worker = bots.find(bot => room.memberIds.includes(bot.id))
+    const worker = bots.find(bot => room.memberIds[0] === bot.id)
     const draft = '@' + worker.name + ' 帮我改进登录页的错误提示，保留原有逻辑。'
     await input.fill(draft)
     await shell.getByRole('button', { name: /加入验收/ }).click()
@@ -234,11 +235,12 @@ try {
   })
   await page.goto(url)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+  await prepareCouncil(page)
   const shell = page.locator('.cete_shell')
   const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
   const dm = bots.find(bot => bot.name === 'Moby')
   const room = bots.find(bot => bot.name === '鲸群议会')
-  assert.ok(dm && room, 'The profile must have its seeded bot and room.')
+  assert.ok(dm && room, 'Council fixture must include Moby and a room.')
 
   await checkGuide(browser, room, bots)
 
@@ -568,13 +570,13 @@ try {
   }
   await page.route('**/api/cete/outbox?*', busyRoom)
   await select(room.name)
-  const member = bots.find(bot => room.memberIds.includes(bot.id))
+  const member = bots.find(bot => room.memberIds[0] === bot.id)
   await input.fill('@' + member.name + ' check independently')
   await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
   await shell.getByRole('button', { name: '并行派发', exact: true }).click()
   await page.waitForFunction(() => !document.querySelector('.cete_composer_input').value)
   assert.equal(roomRequests[0].dispatchMode, 'parallel')
-  const reviewer = bots.find(bot => room.memberIds.includes(bot.id) && bot.id !== member.id)
+  const reviewer = bots.find(bot => room.memberIds[1] === bot.id)
   await shell.getByRole('button', { name: '本条安排' }).click()
   await shell.getByText('交付验收', { exact: true }).click()
   await shell.getByRole('button', { name: '试填一个例子' }).click()

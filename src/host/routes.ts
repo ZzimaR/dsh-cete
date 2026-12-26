@@ -184,6 +184,17 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/starters',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const body = await readJson<{ id: string }>(req)
+        const bot = store.openStarter(body?.id)
+        const names = new Map(store.listBots().map(member => [member.id, member.name]))
+        return jsonResponse({ id: bot.id, members: bot.memberIds.map(id => ({ id, name: names.get(id) })) })
+      }),
+    },
+    {
       path: '/api/cete/bots',
       methods: ['GET'],
       requestBody: 'buffered',

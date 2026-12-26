@@ -95,6 +95,8 @@ export function ConversationSidebar({
     channels.set(group, [...(channels.get(group) ?? []), room])
   }
   const selected = bots.find(bot => bot.id === selectedId)
+  const minimal = bots.length === 1 && selected?.id === 'bot-assistant' &&
+    !sessions.error && !unreadInboxCount && !sessions.sorted.some(row => row.messageCount || !row.legacy)
   const rail = sidebarLayout === 'rail'
   const selectedGroup = selected?.kind === 'room' ? groupFor(selected) : undefined
   const toggle = (key: string) => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
@@ -195,7 +197,7 @@ export function ConversationSidebar({
       {children}
 
       <div ref={roster} className="cete_sidebar_scroll">
-        {selected && <div className="cete_sessions_recent">
+        {selected && !minimal && <div className="cete_sessions_recent">
           <div className="cete_recent_bar">
             <button type="button" className="cete_recent_head" aria-expanded={!collapsed.recent} onClick={() => toggle('recent')}>
               <Icon name={collapsed.recent ? 'chevronRight' : 'chevronDown'} size={12} />
@@ -244,8 +246,8 @@ export function ConversationSidebar({
             </button>)}
           </nav>}
           <div className="cete_channel_sections">
-            {(!rail || selectedGroup || !soloBots.length) && renderSection('rooms', t("群组与频道"), rooms, 'room')}
-            {(!rail || !selectedGroup) && renderSection('bots', t("私聊"), soloBots, 'bot')}
+            {!minimal && (!rail || selectedGroup || !soloBots.length) && renderSection('rooms', t("群组与频道"), rooms, 'room')}
+            {(!rail || !selectedGroup) && renderSection('bots', minimal ? t("我的助手") : t("私聊"), soloBots, 'bot')}
           </div>
         </div>
       </div>

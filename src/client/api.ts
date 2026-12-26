@@ -149,6 +149,12 @@ export const ceteApi = {
     return res.bots
   },
 
+  openStarter(id: import('../shared/starters.ts').StarterId) {
+    return fetchJson<{ id: string; members: { id: string; name?: string }[] }>('/api/cete/starters', {
+      method: 'POST', body: JSON.stringify({ id }),
+    })
+  },
+
   async saveBot(payload: BotSavePayload): Promise<PublicBotRecord> {
     const res = await fetchJson<{ ok: true; bot: PublicBotRecord }>('/api/cete/bots-save', {
       method: 'POST',

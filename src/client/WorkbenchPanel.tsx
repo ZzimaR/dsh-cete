@@ -44,6 +44,7 @@ import { TeamActivity } from './workbench/TeamActivity.tsx'
 import { SidebarResize } from './workbench/SidebarResize.tsx'
 import { ConversationSidebar } from './workbench/ConversationSidebar.tsx'
 import { ButlerWizard } from './ButlerWizard.tsx'
+import { TaskWelcome } from './workbench/TaskWelcome.tsx'
 import { WelcomeTide } from './workbench/WelcomeTide.tsx'
 import { ConversationHeader } from './workbench/ConversationHeader.tsx'
 import { MessageList } from './workbench/MessageList.tsx'
@@ -109,7 +110,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const expandedReplies = useExpandedReplies()
   const taskView = useRef<TaskView>({ tab: 'inbox', filter: 'all', scroll: 0 })
   const [inboxRequest, setInboxRequest] = useState<{ id?: string }>()
-  const [arrangement, setArrangement] = useConversationState<Arrangement>(sessions.key, DEFAULT_ARRANGEMENT)
+  const [arrangement, setArrangement, , arrangeFor] = useConversationState<Arrangement>(sessions.key, DEFAULT_ARRANGEMENT)
   const [mainView, changeView] = useState<MainView>('chat')
   useEffect(() => { if (mainView !== 'tasks') setInboxRequest(undefined) }, [mainView])
   const memoryCloseGuard = useRef<(() => boolean) | undefined>(undefined)
@@ -203,6 +204,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   botTabRef.current = botTab
   const selectedBot = bots.find(b => b.id === selectedId) ?? null
   const selectedName = displayBotName(selectedBot?.id, selectedBot?.name ?? '')
+  const showWelcome = Boolean(selectedBot?.id === 'bot-assistant' &&
+    selectedBot.canManageBots && !sessions.active?.project && !sessions.active?.draft && !sessions.active?.archivedAtMs)
   const selectedDescription = displayBotDescription(selectedBot ?? undefined)
   const botById = useMemo(() => new Map(bots.map(b => [b.id, b])), [bots])
 
@@ -824,7 +827,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             ) : messages.length === 0 && !sending ? (
               <div className="cete_hero">
                 <WelcomeTide>{avatarFor(selectedBot, 72, botStateFor(selectedBot.id).state, true)}</WelcomeTide>
-                <div className="cete_hero_title">{selectedName}</div>
+                <div className="cete_hero_title">{showWelcome ? t("今天想完成什么？") : selectedName}</div>
                 {sessions.active?.draft && <div className="cete_session_modes">
                   <div className="cete_segment">
                     {(['standard', 'clean'] as const).map(mode => <button type="button" key={mode} disabled={sessions.pending || Boolean(sessions.active?.confirmedId)}
@@ -837,7 +840,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                     ? t("不带旧消息，关闭长期记忆读写。工作目录仍然共用。") : t("不带旧消息，可使用当前对象有权读取的长期记忆。")}</small>
                 </div>}
                 <div className="cete_hero_desc">
-                  {selectedDescription || (selectedBot.kind === 'room'
+                  {showWelcome ? t("直接告诉我目标，或从一件小事开始。") : selectedDescription || (selectedBot.kind === 'room'
                     ? t("直接发给大家，或点头像邀请成员发言。")
                     : (selectedBot.mode === 'agent' ? t("Agent 按执行权限使用文件和宿主工具。可在高级设置中调整。") : t("Chat 可以分析材料并给出建议。需要修改文件时，请选择 Agent。")))}
                 </div>
@@ -856,7 +859,18 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                     ))}
                   </div>
                 ) : null}
-                {selectedBot.canManageBots ? (
+                {showWelcome ? (
+                  <TaskWelcome canRead={!!status?.permissionPresets?.includes('read-only')} sessions={sessions}
+                    browse={() => setWizard('single')} begin={async (id, text, review, projectSession) => {
+                    await refreshAll()
+                    if (selectedIdRef.current !== selectedId || !selectItem(id)) return
+                    if (projectSession) sessions.choose(id, projectSession)
+                    const key = projectSession ?? sessions.start(id)
+                    conversation.setTextForId(key, text)
+                    if (review) arrangeFor(key, { mode: 'review', limit: 1 })
+                    requestAnimationFrame(() => textareaRef.current?.focus())
+                  }} />
+                ) : selectedBot.canManageBots ? (
                   <div className="cete_butler_grid" aria-label={t("Cete 管家快捷能力")}>
                     {BUTLER_QUICK_PROMPTS.map(item => (
                       <button

@@ -1,3 +1,4 @@
+import { prepareCouncil } from './starter-fixture.mjs'
 import { assertCentered } from './navigation.mjs'
 // Session UI smoke test. Use a disposable DSH host. All model sends are intercepted.
 import { chromium } from 'playwright'
@@ -36,6 +37,7 @@ try {
   })
   await page.goto(CETE_WEB_URL)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+  await prepareCouncil(page)
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async mask => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 1000 }).catch(() => {})

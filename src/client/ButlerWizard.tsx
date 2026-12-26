@@ -80,6 +80,19 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
     }
   }
 
+  async function openStarter(id: import('../shared/starters.ts').StarterId) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    try {
+      const bot = await ceteApi.openStarter(id)
+      onCreated(bot.id)
+    } catch (e) {
+      setError((e as Error).message)
+      setBusy(false)
+    }
+  }
+
   async function save() {
     if (!draft || busy || issue) return
     setBusy(true)
@@ -130,7 +143,7 @@ export function ButlerWizard({ initialMode, bots, onClose, onCreated }: Props) {
           <input type="search" aria-label={t('搜索鱼才码头')} placeholder={t('搜索职责')}
             value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        <CrewDock single={single} disabled={busy} category={category} select={setCategory}
+        <CrewDock bots={bots} openStarter={openStarter} single={single} disabled={busy} category={category} select={setCategory}
           query={query} clear={() => { setQuery(''); setCategory('all') }} preview={preview} />
         <div className="cete_dock_footer">
           {sources.length > 0 && <select className="cete_dock_reuse" value="" aria-label={t('沿用已有团队分工')} disabled={busy}

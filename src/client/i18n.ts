@@ -1,3 +1,4 @@
+import { starters } from '../shared/starters.ts'
 import { useSyncExternalStore } from 'react'
 import { BUTLER_DESCRIPTION, BUTLER_NAME } from '../shared/butler.ts'
 import { en } from './en-strings.ts'
@@ -30,23 +31,17 @@ const starterDescriptions: Record<string, string[]> = {
   'bot-architect': ['抹香鲸 · 深潜代码评审与架构权衡'],
   'bot-researcher': ['虎鲸 · 能调用 DSH 工具的执行助手', '虎鲸 · 能调用本地工具的执行助手'],
   'bot-scribe': ['白鲸 · 文案润色与总结'],
-  'room-council': ['多角色协作讨论室 · 支持 @接力互聊、圆桌讨论与私信分工'],
-  'room-board': ['拆解功能，协同开发与交付'],
-  'room-acceptance': ['复核交付结果，记录问题与证据'],
-  'room-discussion': ['提问、构思与自由讨论'],
 }
 
 export function displayBotDescription(bot?: { id: string; description?: string }) {
   if (!bot?.description) return ''
-  return Object.hasOwn(starterDescriptions, bot.id) && starterDescriptions[bot.id]!.includes(bot.description)
+  return starters.some(item => item.id === bot.id && item.description === bot.description) ||
+    Object.hasOwn(starterDescriptions, bot.id) && starterDescriptions[bot.id]!.includes(bot.description)
     ? t(bot.description) : bot.description
 }
 
 export function displayBotName(id: string | undefined, name: string): string {
-  if (id === 'room-council' && name === '鲸群议会') return t("鲸群议会")
-  if (id === 'room-board' && name === '看板开发') return t("看板开发")
-  if (id === 'room-acceptance' && name === '验收记录') return t("验收记录")
-  if (id === 'room-discussion' && name === '自由讨论') return t("自由讨论")
+  if (starters.some(item => item.id === id && item.name === name)) return t(name)
   return id === 'bot-assistant' && name === BUTLER_NAME ? t(BUTLER_NAME) : name
 }
 

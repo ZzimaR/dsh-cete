@@ -1,3 +1,4 @@
+import { prepareCouncil } from './starter-fixture.mjs'
 import { openUtility } from './navigation.mjs'
 // Disposable DSH host only. Exercise tool discovery without starting a model turn.
 import assert from 'node:assert/strict'
@@ -23,6 +24,7 @@ async function inspect(name, expected) {
 try {
   await page.goto(CETE_WEB_URL)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+  await prepareCouncil(page)
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async backdrop => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})

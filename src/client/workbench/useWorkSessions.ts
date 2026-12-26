@@ -135,13 +135,15 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     setCatalog(prev => new Map(prev).set(targetId, (prev.get(targetId) ?? []).map(row =>
       row.id === key ? { ...row, ...saved, permission: saved.permission } : row)))
   }
+  const createProject = async (botId: string, cwd: string, title: string, permission?: SessionAccess['permission']) =>
+    ceteApi.changeSession({
+      action: 'create', botId, title, project: { cwd }, permission,
+      clientRequestId: requestId(), contextMode: prefs.defaultContextMode,
+    })
   const openProject = async (cwd: string, title: string, permission?: SessionAccess['permission']) => {
     const rows = await ceteApi.listSessions(targetId)
     const existing = rows.find(row => row.archivedAtMs === undefined && row.project?.cwd === cwd)
-    const chosen = existing ?? await ceteApi.changeSession({
-      action: 'create', botId: targetId, title, project: { cwd }, permission,
-      clientRequestId: requestId(), contextMode: prefs.defaultContextMode,
-    })
+    const chosen = existing ?? await createProject(targetId, cwd, title, permission)
     if (chosen.project?.cwd) await ceteApi.recentProjects(chosen.project.cwd).catch(() => undefined)
     await refresh(targetId)
     choose(targetId, chosen.id)
@@ -205,7 +207,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const sorted = all.sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
     (b.lastAtMs ?? b.updatedAtMs) - (a.lastAtMs ?? a.updatedAtMs))
   return {
-    drafts, selections, catalog, restoreDrafts, configure, openProject,
+    drafts, selections, catalog, restoreDrafts, configure, openProject, createProject,
     key, active, discardEmpty, sorted, refresh, start, choose, setMode, save, pin, pins, browser, setBrowser, titleFor,
     error: failed === targetId && Boolean(targetId), unavailable, pending: pending.has(key),
     onComposingChange: (isComposing: boolean, text: string) => setComposing(isComposing ? { id: key, title: draftTitle(text) } : undefined),

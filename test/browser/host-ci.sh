@@ -33,6 +33,7 @@ for attempt in {1..60}; do
   if grep -q '^dsh web: ' "$root/web.log"; then
     export CETE_WEB_URL
     CETE_WEB_URL="$(awk '/^dsh web: /{print $3; exit}' "$root/web.log")"
+    node test/browser/welcome.mjs
     node test/browser/room-work.mjs
     node test/browser/workbench.mjs
     node test/browser/wizard.mjs

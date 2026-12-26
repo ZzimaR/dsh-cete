@@ -1,3 +1,4 @@
+import { prepareCouncil } from './starter-fixture.mjs'
 import { assertCentered, openUtility } from './navigation.mjs'
 // Capture the workbench using a disposable DSH Web profile. Does not call a model.
 import { chromium } from 'playwright'
@@ -48,6 +49,7 @@ async function responsive(name, root = shell) {
 try {
   await page.goto(CETE_WEB_URL)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+  await prepareCouncil(page)
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async mask => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})

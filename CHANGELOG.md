@@ -6,6 +6,8 @@
 
 ### 简体中文
 
+- 新装桌面版和 DSH 插件只创建 Cete 管家。首屏可只读打开项目、整理材料或体验团队协作。鱼才码头按需添加助手和团队。升级后沿用已有角色、群聊和历史。在全新配置上，按名称或 ID 调用示例角色的脚本需要先创建对应角色。
+
 - 输入框可切换项目、打开文件夹或回到托管目录。同一角色或群聊可按项目保留会话和手写约定。权限菜单只调整当前会话，选项取决于宿主。
 - 点击交付文件可在侧栏查看文本、Markdown、CSV 和图片。回复下方列出已记录的文件改动和行数。逐文件核对差异并确认后可撤销或重新应用。仅支持主目录内完整记录的受支持文本，不涵盖终端、二进制文件或已有其他改动的版本。
 - 更新后重启即可，原会话沿用原目录，不回填旧版本。桌面便携备份不携带项目绑定、会话授权、项目约定或文件快照。
@@ -16,6 +18,8 @@
 - 语义召回默认关闭，开启后相关性和时效判断可能产生额外调用。建议或自动写入下，任务经验提取与整理也可能使用后台模型。要停用这些后台分析，可选择手动写入或关闭后台模型。此次不启用研究采集。
 
 ### English
+
+- New Desktop and DSH installations start with Cete Butler alone. Open a project read-only, organize notes or try teamwork from the welcome screen. Add assistants and teams on demand from Crew Dock. Upgrades preserve existing roles, rooms and history. Scripts targeting sample roles by name or ID must create those roles first on a fresh profile.
 
 - Switch projects, open a folder or return to the managed workspace from the composer. Each agent or room can keep separate project conversations and user-written notes. The permission menu affects the current session only and reflects host capabilities.
 - Open text, Markdown, CSV and image deliveries in the side panel. Recorded changes and line counts appear below replies. Review a diff and confirm undo or reapply per file. Only fully captured, supported text files in the primary folder qualify. Shell commands, binary files and diverged versions are excluded.

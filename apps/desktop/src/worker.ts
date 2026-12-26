@@ -78,21 +78,7 @@ function configure(data: Extract<Command, { kind: 'configure' }>) {
   apiKey = data.key
   Object.assign(config, readCeteConfig(settings.config), { dataDir: settings.dataDir, defaultProvider: settings.provider })
   if (runtime) return
-  const store = new CeteStore(settings.dataDir, {
-    prepareStarters(bots) {
-      const room = bots.find(b => b.id === 'room-council')!
-      const agents = bots.filter(b => b.kind === 'bot').map(b => ({
-        ...b, description: b.description?.replace('DSH 工具', '本地工具'),
-        systemPrompt: b.systemPrompt.replaceAll('DeepSeek Harness', 'Cete Desktop'),
-      }))
-      return [
-        ...agents,
-        { ...room, id: 'room-board', name: '看板开发', description: '拆解功能，协同开发与交付' },
-        { ...room, id: 'room-acceptance', name: '验收记录', description: '复核交付结果，记录问题与证据', updatedAtMs: room.updatedAtMs - 1 },
-        { ...room, id: 'room-discussion', name: '自由讨论', description: '提问、构思与自由讨论', updatedAtMs: room.updatedAtMs - 2 },
-      ]
-    },
-  })
+  const store = new CeteStore(settings.dataDir, { desktop: true })
   // Only tool metadata is global. Execution always goes through the current role's registry.
   const definitions = workspaceTools(store.dataDir, approve, () => false).map(({ name, description }) => ({ name, description }))
   services.tools = { getAll: () => definitions }

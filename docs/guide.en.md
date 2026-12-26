@@ -35,7 +35,15 @@ For Web, install with `dsh plugin --profile web add "$bundle_dir/dsh-cete-$versi
 
 ## Get started
 
-1. Open **Cete** in the DSH sidebar and ask Cete Butler to set up a team. You can also create a specialist or channel with the sidebar’s add buttons.
+A fresh Desktop or DSH profile starts with **Cete Butler**. Type your goal or choose a task. Examples fill in a draft and wait for you to send it. On Desktop, you can explore without a key. If a key is missing when you send, the setup prompt keeps your draft.
+
+- **Open a project** starts a read-only session with Orca. Choose a folder on Desktop or enter an absolute host path in DSH. This action requires host support for read-only permissions. Canceling the picker leaves the roster unchanged.
+- **Organize notes** opens a fresh session with Lumi. Paste your material or attach a file.
+- **Try teamwork** opens the review room with a draft for Lumi to write and Moby to review. Edit the request before sending.
+
+Browse assistants and teams in **Crew Dock**. Choose **Add and open** to create them. Existing roles retain their settings. Upgrades keep the current roster and history. On a new profile, scripts targeting sample names or IDs must first add the relevant template. Adding the council team also creates any missing members among Moby, Orca and Lumi.
+
+1. Ask **Cete Butler** to set up a team or use the sidebar's More menu to create one.
 2. Choose **Chat** for analysis and writing, or **Agent** for work that needs DSH tools or workspace files.
 3. Open a direct message from **Agents** or a shared workspace from **Channels** in the sidebar. In channels, use `@name` to choose the first teammate or let Cete route the request.
 

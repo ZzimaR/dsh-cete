@@ -1,4 +1,5 @@
 // Disposable DSH Web profile. All task, message and workspace snapshots are synthetic.
+import { prepareCouncil } from './starter-fixture.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
@@ -32,6 +33,7 @@ async function theme(scheme) {
 try {
   await page.goto(process.env.CETE_WEB_URL)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+  await prepareCouncil(page)
   const mask = page.locator('[role=presentation] > [aria-hidden=true]').first()
   await page.addLocatorHandler(mask, async () => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()

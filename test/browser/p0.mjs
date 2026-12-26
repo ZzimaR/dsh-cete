@@ -1,4 +1,5 @@
 // Browser E2E verification for P0 UI fixes (compact sidebar nav + built-in ConfirmDialog).
+import { prepareCouncil } from './starter-fixture.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
@@ -22,6 +23,7 @@ try {
 
   await page.goto(url)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+  await prepareCouncil(page)
   const hostMask = page.locator('[role=presentation] > [aria-hidden=true]').first()
   await page.addLocatorHandler(hostMask, async () => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
@@ -31,7 +33,7 @@ try {
 
   const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
   const dm = bots.find(b => b.name === 'Moby')
-  assert.ok(dm, 'Seeded bot Moby must exist')
+  assert.ok(dm, 'Council fixture must include Moby')
 
   let cleared = false
   await page.route('**/api/cete/messages?*', async route => {

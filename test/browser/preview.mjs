@@ -1,4 +1,5 @@
 // Run against a disposable DSH Web profile. All workspace and page data are local fixtures.
+import { prepareCouncil } from './starter-fixture.mjs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
 
@@ -68,6 +69,7 @@ async function shot(name, root = shell) {
 try {
   await page.goto(CETE_WEB_URL)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+  await prepareCouncil(page)
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async backdrop => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 600 }).catch(() => {})
