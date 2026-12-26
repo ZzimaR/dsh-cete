@@ -39,6 +39,7 @@ function submissionHash(item: OutgoingMessage): string {
   return createHash('sha256').update(JSON.stringify([
     ...(item.sessionId ? [item.sessionId] : []), item.text.trim(), item.attachmentIds, item.explicitSkillIds ?? [], item.dispatchMode ?? 'chat',
     ...(item.dispatchMode === 'review' ? [item.reviewReworks ?? 1] : []),
+    ...(item.replyTo ? [item.replyTo.messageId] : []),
   ])).digest('hex')
 }
 
@@ -289,7 +290,7 @@ export class MessageOutbox {
     try {
       await this.ask({
         botIdOrName: target, sessionId: item.sessionId, text: item.text, attachmentIds: item.attachmentIds,
-        explicitSkillIds: item.explicitSkillIds, dispatchMode: item.dispatchMode, reviewReworks: item.reviewReworks,
+        explicitSkillIds: item.explicitSkillIds, replyTo: item.replyTo, dispatchMode: item.dispatchMode, reviewReworks: item.reviewReworks,
         signal: delivery.controller.signal, onEvent,
       })
     } catch (error) {

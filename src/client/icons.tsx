@@ -5,7 +5,7 @@ type IconName =
   | 'paperclip' | 'arrowUp' | 'stop' | 'chevronDown' | 'chevronRight' | 'sidebar' | 'close'
   | 'wrench' | 'x' | 'sparkle' | 'user' | 'users' | 'arrowDown' | 'more' | 'image' | 'file' | 'folder' | 'brain' | 'clock' | 'terminal' | 'layers'
   | 'relay' | 'repeat' | 'mail' | 'cornerDownRight' | 'arrowRight' | 'settings' | 'arrowLeft' | 'book' | 'history' | 'pin' | 'archive'
-  | 'atSign' | 'sun' | 'moon' | 'cpu' | 'sort' | 'chevronUp' | 'gitBranch'
+  | 'atSign' | 'sun' | 'moon' | 'cpu' | 'sort' | 'chevronUp' | 'gitBranch' | 'reply'
   | 'dshQueue' | 'dshEdit' | 'dshTrash' | 'dshSend'
 
 const DSH_ICONS_16: Partial<Record<IconName, React.ReactNode>> = {
@@ -103,6 +103,7 @@ const PATHS: Partial<Record<IconName, React.ReactNode>> = {
   sort: <><path d="M4 6h11M4 12h8M4 18h5M17 7v11m0 0-3-3m3 3 3-3" /></>,
   chevronUp: <path d="m18 15-6-6-6 6" />,
   gitBranch: <><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><path d="M6 8.5v7M18 8.5c0 4-3 5.5-12 5.5" /></>,
+  reply: <><path d="M9 14 4 9l5-5" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></>,
 }
 
 export function Icon({ name, size = 16, strokeWidth = 1.7, className }: { name: IconName; size?: number; strokeWidth?: number; className?: string }) {

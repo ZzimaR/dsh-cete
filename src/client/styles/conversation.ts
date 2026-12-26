@@ -331,6 +331,54 @@ export const conversationStyles = `
   line-height: 1.6;
 }
 .cete_user_text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cete_quote_card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border: 0;
+  border-left: 2.5px solid var(--cete-brand, var(--cete-accent));
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--cete-fg) 5%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background .14s ease;
+}
+.cete_quote_card:hover {
+  background: color-mix(in srgb, var(--cete-fg) 9%, transparent);
+}
+.cete_quote_card_head {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cete-fg-2);
+  line-height: 1.3;
+}
+.cete_quote_card_body {
+  font-size: 12px;
+  color: var(--cete-fg-2);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.cete_turn_flash {
+  border-radius: 14px;
+  animation: cete-msg-flash 1.35s ease-out;
+}
+@keyframes cete-msg-flash {
+  0%, 18% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 50%, transparent); background: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 10%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; background: transparent; }
+}
 .cete_turn .cete_user_bubble:has(.cete_edit_inline) {
   width: min(100%, 560px);
   max-width: 100%;

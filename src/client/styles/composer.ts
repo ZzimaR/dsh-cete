@@ -100,6 +100,48 @@ export const composerStyles = `
   background: color-mix(in srgb, var(--cete-accent) 5%, var(--cete-surface));
 }
 .cete_composer > .cete_att_list { margin: 0 0 4px; }
+.cete_reply_bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px 7px 11px;
+  border-radius: 11px;
+  background: var(--cete-rail);
+  border: 0.5px solid var(--cete-line);
+  border-left: 3px solid var(--cete-brand, var(--cete-accent));
+  min-width: 0;
+}
+.cete_reply_bar_icon {
+  flex: none;
+  color: var(--cete-brand, var(--cete-accent));
+  display: inline-flex;
+  align-items: center;
+}
+.cete_reply_bar_main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.cete_reply_bar_who {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--cete-fg);
+  line-height: 1.3;
+}
+.cete_reply_bar_text {
+  font-size: 12px;
+  color: var(--cete-fg-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+.cete_queue_quote {
+  color: var(--cete-fg-3);
+  font-weight: 500;
+}
 .cete_composer_input {
   width: 100%;
   min-height: 24px;

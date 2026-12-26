@@ -923,7 +923,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
                 refreshAll={refreshAll} teammateLink={teammateLink}
                 pendingSuggestions={pendingSuggestions} setSaveSkillTarget={setSaveSkillTarget}
                 setSaveMemoryTarget={setSaveMemoryTarget} setLightboxUrl={setLightboxUrl}
-                setMainView={setMainView} conversation={conversation} />
+                setMainView={setMainView} textareaRef={textareaRef} conversation={conversation} />
             )}
           </div>
         </div>

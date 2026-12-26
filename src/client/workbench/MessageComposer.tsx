@@ -87,7 +87,7 @@ interface Props {
   selectedIdRef: React.RefObject<string>
   conversation: Pick<Conversation,
     'messages' | 'earlierUsage' | 'compaction' |
-    'composerText' | 'setComposerText' | 'pendingAtts' | 'setPendingAtts' | 'uploading' | 'uploadFiles' | 'sending' | 'handleSend' | 'handleStop' | 'stopping'>
+    'composerText' | 'setComposerText' | 'pendingAtts' | 'setPendingAtts' | 'replyTo' | 'setReplyTo' | 'uploading' | 'uploadFiles' | 'sending' | 'handleSend' | 'handleStop' | 'stopping'>
 }
 
 export function MessageComposer({
@@ -95,7 +95,7 @@ export function MessageComposer({
   setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onConfigure, onMissingKey, onEditAccess, onBotSaved, needsCredential, modelStatus,
 }: Props) {
   const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
-  const { composerText, setComposerText, pendingAtts, setPendingAtts, uploading, uploadFiles, sending, handleSend } = conversation
+  const { composerText, setComposerText, pendingAtts, setPendingAtts, replyTo, setReplyTo, uploading, uploadFiles, sending, handleSend } = conversation
   const [dragging, setDragging] = useState(false)
   const [mentionIdx, setMentionIdx] = useState(0)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -277,6 +277,25 @@ export function MessageComposer({
         </div>
       ) : null}
 
+      {replyTo ? (
+        <div className="cete_reply_bar" role="status" aria-label={t("正在引用回复")}>
+          <span className="cete_reply_bar_icon" aria-hidden="true"><Icon name="reply" size={13} /></span>
+          <div className="cete_reply_bar_main">
+            <span className="cete_reply_bar_who">{t("引用 {name}", { name: replyTo.senderName })}</span>
+            <span className="cete_reply_bar_text">{replyTo.preview}</span>
+          </div>
+          <button
+            type="button"
+            className="cete_icon_btn cete_icon_btn_xs"
+            title={t("取消引用")}
+            aria-label={t("取消引用")}
+            onClick={() => setReplyTo(null)}
+          >
+            <Icon name="close" size={13} />
+          </button>
+        </div>
+      ) : null}
+
       {selectedSkillIds.length > 0 ? (
         <div className="cete_att_list">
           {selectedSkillIds.map(sid => {
@@ -400,6 +419,11 @@ export function MessageComposer({
               if (pick) applySlashSkill(pick)
               return
             }
+          }
+          if (e.key === 'Escape' && !showMention && !showSlash && replyTo && !composerText) {
+            e.preventDefault()
+            setReplyTo(null)
+            return
           }
           if (e.key === 'Enter' && !e.shiftKey && (!modifier || e.ctrlKey || e.metaKey)) {
             e.preventDefault()
