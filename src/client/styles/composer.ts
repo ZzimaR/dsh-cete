@@ -101,42 +101,66 @@ export const composerStyles = `
 }
 .cete_composer > .cete_att_list { margin: 0 0 4px; }
 .cete_reply_bar {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 10px 7px 11px;
-  border-radius: 11px;
+  align-self: flex-start;
+  gap: 6px;
+  max-width: min(100%, 420px);
+  height: 29px;
+  padding: 0 6px 0 10px;
+  border-radius: 999px;
   background: var(--cete-rail);
-  border: 0.5px solid var(--cete-line);
-  border-left: 3px solid var(--cete-brand, var(--cete-accent));
+  border: 1px solid var(--cete-line);
+  color: var(--cete-fg-2);
+  font-size: 12.5px;
+  line-height: 1;
   min-width: 0;
 }
 .cete_reply_bar_icon {
   flex: none;
-  color: var(--cete-brand, var(--cete-accent));
+  color: var(--cete-fg-2);
   display: inline-flex;
   align-items: center;
 }
-.cete_reply_bar_main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
 .cete_reply_bar_who {
-  font-size: 11.5px;
-  font-weight: 600;
+  flex: none;
+  font-weight: 550;
   color: var(--cete-fg);
-  line-height: 1.3;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cete_reply_bar_sep {
+  flex: none;
+  color: var(--cete-fg-3);
 }
 .cete_reply_bar_text {
-  font-size: 12px;
+  flex: 1;
+  min-width: 0;
   color: var(--cete-fg-2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.4;
+}
+.cete_reply_bar_close {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cete-fg-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: background .14s ease, color .14s ease;
+}
+.cete_reply_bar_close:hover {
+  background: var(--cete-hover);
+  color: var(--cete-fg);
 }
 .cete_queue_quote {
   color: var(--cete-fg-3);

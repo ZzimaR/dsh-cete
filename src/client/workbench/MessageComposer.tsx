@@ -278,20 +278,19 @@ export function MessageComposer({
       ) : null}
 
       {replyTo ? (
-        <div className="cete_reply_bar" role="status" aria-label={t("正在引用回复")}>
-          <span className="cete_reply_bar_icon" aria-hidden="true"><Icon name="reply" size={13} /></span>
-          <div className="cete_reply_bar_main">
-            <span className="cete_reply_bar_who">{t("引用 {name}", { name: replyTo.senderName })}</span>
-            <span className="cete_reply_bar_text">{replyTo.preview}</span>
-          </div>
+        <div className="cete_reply_bar" role="status" aria-label={t("正在引用回复")} title={`${replyTo.senderName}: ${replyTo.preview}`}>
+          <span className="cete_reply_bar_icon" aria-hidden="true"><Icon name="quote" size={14} /></span>
+          <span className="cete_reply_bar_who">{replyTo.senderName}</span>
+          <span className="cete_reply_bar_sep" aria-hidden="true">·</span>
+          <span className="cete_reply_bar_text">{replyTo.preview}</span>
           <button
             type="button"
-            className="cete_icon_btn cete_icon_btn_xs"
+            className="cete_reply_bar_close"
             title={t("取消引用")}
             aria-label={t("取消引用")}
             onClick={() => setReplyTo(null)}
           >
-            <Icon name="close" size={13} />
+            <Icon name="close" size={12} />
           </button>
         </div>
       ) : null}

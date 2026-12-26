@@ -63,6 +63,19 @@ export function UserMessage({
   const isEditing = editingMsg?.id === msg.id
   return (
     <div data-cete-message={msg.id} className="cete_turn" data-role="user">
+      {!isEditing && msg.replyTo ? (
+        <button
+          type="button"
+          className="cete_quote_card"
+          title={`${t("跳转到原消息")} · ${msg.replyTo.senderName}: ${msg.replyTo.preview}`}
+          onClick={() => onJumpToMessage?.(msg.replyTo!.messageId)}
+        >
+          <span className="cete_quote_card_icon" aria-hidden="true"><Icon name="quote" size={13} /></span>
+          <span className="cete_quote_card_who">{msg.replyTo.senderName}</span>
+          <span className="cete_quote_card_sep" aria-hidden="true">·</span>
+          <span className="cete_quote_card_body">{msg.replyTo.preview}</span>
+        </button>
+      ) : null}
       <div className="cete_user_bubble">
         {isEditing ? (
           <div className="cete_edit_inline">
@@ -115,20 +128,6 @@ export function UserMessage({
           </div>
         ) : (
           <>
-            {msg.replyTo ? (
-              <button
-                type="button"
-                className="cete_quote_card"
-                title={t("跳转到原消息")}
-                onClick={() => onJumpToMessage?.(msg.replyTo!.messageId)}
-              >
-                <span className="cete_quote_card_head">
-                  <Icon name="reply" size={11} />
-                  <span>{msg.replyTo.senderName}</span>
-                </span>
-                <span className="cete_quote_card_body">{msg.replyTo.preview}</span>
-              </button>
-            ) : null}
             {msg.explicitSkillIds && msg.explicitSkillIds.length > 0 ? (
               <div className="cete_att_list" style={{ marginBottom: 4 }}>
                 {msg.explicitSkillIds.map(sid => {
