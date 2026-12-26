@@ -3,7 +3,8 @@ import { MemberChip } from '../markdown.tsx'
 import { ceteApi } from '../api.ts'
 import { localize, t } from '../i18n.ts'
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { ModelControl, ProjectAccess } from './ComposerControls.tsx'
+import { ProjectPicker } from './ProjectPicker.tsx'
+import { ModelControl } from './ComposerControls.tsx'
 import type { CeteStatusSnapshot, DispatchMode, PublicBotRecord, SkillRecord } from '../../shared/types.ts'
 import { Icon } from '../icons.tsx'
 import { DesktopModelPicker } from '../settings/DesktopOptions.tsx'
@@ -62,6 +63,7 @@ function ReviewPartner({ roomId, sessionId, members, onSelect }: {
 }
 
 interface Props {
+  sessions: import('./useWorkSessions.ts').WorkSessions
   sessionId?: string
   onComposingChange?: (composing: boolean, text: string) => void
   onEditModel?: () => void
@@ -69,7 +71,7 @@ interface Props {
   onMissingKey: () => void
   onEditAccess: () => void
   onBotSaved: (updated: PublicBotRecord) => void
-  modelStatus?: Pick<CeteStatusSnapshot, 'models' | 'defaultSelection'> | null
+  modelStatus?: Pick<CeteStatusSnapshot, 'models' | 'defaultSelection' | 'permissionPresets'> | null
   needsCredential?: boolean
   inlineStop: boolean
   arrangement: Arrangement
@@ -89,7 +91,7 @@ interface Props {
 }
 
 export function MessageComposer({
-  inlineStop, arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
+  sessions, inlineStop, arrangement, setArrangement, selectedName, selectedId, roomMembers, selectedBot, skills, selectedSkillIds,
   setSelectedSkillIds, textareaRef, selectedIdRef, conversation, sessionId, onComposingChange, onEditModel, onConfigure, onMissingKey, onEditAccess, onBotSaved, needsCredential, modelStatus,
 }: Props) {
   const modifier = useWorkbenchPreferences().sendShortcut === 'modifier'
@@ -482,7 +484,7 @@ export function MessageComposer({
               </div>
             ) : null}
           </div>
-          <ProjectAccess bot={selectedBot} edit={onEditAccess} />
+          <ProjectPicker bot={selectedBot} sessions={sessions} edit={onEditAccess} presets={modelStatus?.permissionPresets ?? []} />
           {selectedBot.kind === 'room' && dispatchOption ? (
             <button type="button" className="cete_dispatch_tag" title={t("取消本次安排，恢复群聊默认")} onClick={() => {
               const original = arrangement.original

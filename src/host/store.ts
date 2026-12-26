@@ -1,14 +1,14 @@
-import type { CreateSessionInput, HistoryTarget, SessionListItem, SessionRecord } from '../shared/sessions/catalog.ts'
-import { openCatalog, openHistory, removeHistory, sessionDirectory } from './session-files.ts'
+import type { SessionAccess, SessionProject, CreateSessionInput, HistoryTarget, SessionListItem, SessionRecord } from '../shared/sessions/catalog.ts'
+import { openCatalog, openHistory, rejectLinks, removeHistory, sessionDirectory } from './session-files.ts'
 import type { HistoryPageOptions, MessageInput, SessionHistory } from '../shared/sessions/history.ts'
-import { isPreviewName } from '../shared/workspacePreview.ts'
+import { imageName, isPreviewName } from '../shared/workspacePreview.ts'
 import { inspectPhysicalDirectory } from './workspace-paths.ts'
 import { atomicWriteJson, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type {
   AttachmentRecord,
   BotKind,
@@ -648,7 +648,7 @@ export class CeteStore {
         if (kind === 'file') {
           try {
             const stat = statSync(join(workspaceDir, dirent.name))
-            if (previewOnly && (stat.nlink !== 1 || !stat.size || stat.size > 256 * 1024)) continue
+            if (previewOnly && (stat.nlink !== 1 || !stat.size || stat.size > (imageName.test(dirent.name) ? 4 * 1024 * 1024 : 256 * 1024))) continue
             size = stat.size
           } catch {
             if (previewOnly) continue
@@ -666,12 +666,13 @@ export class CeteStore {
     return { exists: true, status: 'ok', files: entries.slice(0, previewOnly ? 256 : 60) }
   }
 
-  listWorkspaceFiles(botId: string, previewOnly = false): WorkspaceFilesSnapshot {
-    const bot = this.requireBot(botId)
+  listWorkspaceFiles(botId: string, previewOnly = false, sessionId?: string): WorkspaceFilesSnapshot {
+    const owner = this.requireBot(botId)
+    const bot = this.getSession(owner.id, sessionId).project ?? owner
     const customCwd = normalizeAndValidateCwd(bot.cwd)
     const isCustomCwd = Boolean(customCwd)
-    const workspaceDir = customCwd ?? join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
-    const primary = this.readWorkspaceDirEntries(workspaceDir, true, previewOnly)
+    const workspaceDir = customCwd ?? join(this.workspacesDir, owner.kind === 'room' ? 'rooms' : 'bots', owner.id.replace(/[^A-Za-z0-9._-]/g, '_'))
+    const primary = this.readWorkspaceDirEntries(workspaceDir, bot === owner && isCustomCwd, previewOnly)
     // Chat links only need eligible files in the primary workspace, independent of the drawer limit.
     if (previewOnly) return { workspaceDir, isCustomCwd, ...primary }
     const extraCwds = normalizeExtraCwds(bot.extraCwds, workspaceDir)
@@ -1269,8 +1270,75 @@ export class CeteStore {
     return session.legacy ? undefined : session.id
   }
 
+  recentProjects(change?: { cwd: string; remove?: boolean }) {
+    const path = join(this.dir, 'recent-projects.json')
+    rejectLinks([path])
+    const read = () => readJsonFile<string[]>(path, [])
+    if (!change) return read()
+    return withStoreLock(this.dir, () => {
+      const cwd = normalizeAndValidateCwd(change.cwd)
+      if (!cwd) throw new CeteError('Missing directory.', 'CETE_INVALID_ARGS')
+      const paths = read().filter(item => relative(item, cwd) !== '')
+      if (!change.remove) paths.unshift(cwd)
+      atomicWriteJson(path, paths.slice(0, 24))
+      return paths.slice(0, 24)
+    })
+  }
+
+  private checkedProject(value: SessionProject): SessionProject {
+    if (typeof value?.cwd !== 'string') throw new CeteError('Invalid project.', 'CETE_INVALID_ARGS')
+    const cwd = normalizeAndValidateCwd(value.cwd) ?? ''
+    const extraCwds = normalizeExtraCwds(value.extraCwds, cwd)
+    const checked = (path: string) => {
+      const result = inspectPhysicalDirectory(path)
+      const rel = relative(this.dir, path)
+      if (!result.ok || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep))) {
+        throw new CeteError('请选择真实存在且位于 Cete 数据目录外的文件夹。', 'CETE_INVALID_ARGS')
+      }
+      return result.physical
+    }
+    return { cwd: cwd ? checked(cwd) : '', extraCwds: extraCwds.map(checked) }
+  }
+
+  private checkPermission(permission: SessionAccess['permission']) {
+    if (permission !== undefined && !['read-only', 'workspace-write', 'auto', 'danger-full-access'].includes(permission)) {
+      throw new CeteError('Unknown permission preset.', 'CETE_INVALID_ARGS')
+    }
+    return permission
+  }
+
+  configureSession(targetId: string, id: string, access: SessionAccess) {
+    return this.withIdleConversation(targetId, () => {
+      this.resolveSessionId(targetId, id, true)
+      const previous = this.getSession(targetId, id)
+      const project = access.project && this.checkedProject(access.project)
+      if (project && (!previous.project || previous.project.cwd !== project.cwd)) {
+        throw new CeteError('Open a new session to change project.', 'CETE_INVALID_ARGS')
+      }
+      return this.catalog(targetId).configure(id, this.checkPermission(access.permission), project?.extraCwds)
+    })
+  }
+
+  projectNotes(targetId: string, id: string, update?: { notes: string; expected: string }) {
+    const row = this.getSession(targetId, id)
+    if (!row.project || row.contextMode === 'clean') return ''
+    const key = createHash('sha256').update(row.project.cwd).digest('hex')
+    const path = join(sessionDirectory(this.dir, targetId), 'notes-' + key + '.json')
+    rejectLinks([path])
+    const read = () => readJsonFile<string>(path, '')
+    if (!update) return read()
+    return withStoreLock(this.dir, () => {
+      this.resolveSessionId(targetId, id, true)
+      if (read() !== update.expected) throw new CeteError('项目约定已更新，请重新打开。', 'CETE_MESSAGE_CONFLICT')
+      atomicWriteJson(path, update.notes)
+      return update.notes
+    })
+  }
+
   createSession(targetId: string, input: CreateSessionInput): SessionRecord {
-    return withStoreLock(this.dir, () => this.catalog(targetId).create(input))
+    const project = input.project === undefined ? undefined : this.checkedProject(input.project)
+    const permission = this.checkPermission(input.permission)
+    return withStoreLock(this.dir, () => this.catalog(targetId).create({ ...input, project, permission }))
   }
 
   branchSession(targetId: string, sessionId: string, messageId: string, input: Partial<CreateSessionInput>): SessionRecord {
@@ -1319,7 +1387,7 @@ export class CeteStore {
   private legacyHistory(botId: string): SessionHistory {
     let history = this.histories.get(botId)
     if (!history) {
-      history = openHistory(this.historyDir, botId)
+      history = openHistory(this.historyDir, botId, undefined, () => sessionDirectory(this.dir, botId))
       this.histories.set(botId, history)
     }
     return history

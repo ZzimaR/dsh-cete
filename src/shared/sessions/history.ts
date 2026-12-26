@@ -66,6 +66,7 @@ export interface HistoryIO {
   revision(): string | undefined
   readMessages(): MessageRecord[]
   writeMessages(messages: MessageRecord[]): string | undefined
+  discardVersions?(messages: MessageRecord[]): void
   readSummary(): HistorySummary | null
   writeSummary(summary: HistorySummary): void
   readCompaction(): CompactionSummary | null
@@ -270,6 +271,7 @@ export class SessionHistory {
       ...(msg.dmFromAvatar ? { dmFromAvatar: msg.dmFromAvatar } : {}),
       text: msg.text,
       ...(msg.reasoning ? { reasoning: msg.reasoning } : {}),
+      ...(msg.changes?.length && { changes: msg.changes }),
       ...(msg.steps && msg.steps.length > 0 ? { steps: msg.steps } : {}),
       ...(typeof msg.thinkingMs === 'number' && msg.thinkingMs > 0 ? { thinkingMs: Math.round(msg.thinkingMs) } : {}),
       ...(typeof msg.durationMs === 'number' && msg.durationMs > 0 ? { durationMs: Math.round(msg.durationMs) } : {}),
@@ -285,17 +287,20 @@ export class SessionHistory {
       ...(msg.error ? { error: msg.error } : {}),
       timestampMs: msg.timestampMs ?? Date.now(),
     }
+    const removed: MessageRecord[] = []
     if (replaceIndex >= 0) {
       // Keep the original reply visible until the new history is ready to commit.
       const replaced = all[replaceIndex]!
       const compacted = this.getCompaction()
       if (compacted && replaced.seq <= compacted.upToSeq) this.clearCompaction()
-      all.splice(replaceIndex, 1)
+      removed.push(...all.splice(replaceIndex, 1))
     }
     all.push(record)
     // Keep up to 1000 messages per session on disk to avoid unbounded growth
     const trimmed = all.length > 1000 ? all.slice(-1000) : all
     this.writeMessages(trimmed)
+    if (trimmed !== all) removed.push(...all.slice(0, -1000))
+    if (removed.length) this.io.discardVersions?.(removed)
     return record
   }
 
@@ -339,8 +344,10 @@ export class SessionHistory {
   }
 
   clearMessages(): { cleared: number } {
-    const count = this.getMessageCount()
+    const removed = this.readAllMessages()
+    const count = removed.length
     this.writeMessages([])
+    this.io.discardVersions?.(removed)
     this.clearCompaction()
     return { cleared: count }
   }
@@ -356,6 +363,7 @@ export class SessionHistory {
     if (compacted && all[idx]!.seq <= compacted.upToSeq) this.clearCompaction()
     const deletedCount = all.length - next.length
     this.writeMessages(next)
+    this.io.discardVersions?.(all.slice(idx, idx + deletedCount))
     return { deletedCount, remaining: next.length }
   }
 }

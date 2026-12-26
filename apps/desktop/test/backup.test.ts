@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
@@ -14,7 +14,11 @@ test('desktop portable backup restores isolated session text and reviewed data w
   const data = join(root, 'data')
   const store = new CeteStore(data)
   const targetId = 'bot-architect'
-  const session = store.createSession(targetId, { title: 'Changes', contextMode: 'clean' })
+  const project = join(realpathSync.native(root), 'local-workspace')
+  mkdirSync(project)
+  const session = store.createSession(targetId, {
+    title: 'Changes', contextMode: 'clean', project: { cwd: project }, permission: 'workspace-write',
+  })
   const ref = { targetId, sessionId: session.id }
   store.appendMessage(targetId, message('legacy'))
   store.appendMessage(ref, { ...message('test sk-12345678901234567890'), reasoning: 'private reasoning' })
@@ -48,7 +52,7 @@ test('desktop portable backup restores isolated session text and reviewed data w
   assert.equal(new BackupManager(root).applyPending(), 'export')
   assert.equal(manager.status()?.state, 'complete')
   const text = readFileSync(job.path, 'utf8')
-  assert.doesNotMatch(text, /private-dir|private-value|PRIVATE_KEY|provider.invalid|sk-123456|private reasoning|withdrawable publication/)
+  assert.doesNotMatch(text, /local-workspace|private-dir|private-value|PRIVATE_KEY|provider.invalid|sk-123456|private reasoning|withdrawable publication/)
   const restore = manager.preview('restore', job.path)
   assert.equal(restore.messages, 4)
   manager.queue(restore.token)
@@ -62,6 +66,8 @@ test('desktop portable backup restores isolated session text and reviewed data w
   const restored = new CeteStore(data)
   assert.equal(restored.getMessages(targetId).length, 1)
   assert.equal(restored.getMessages(ref)[0]?.text, 'test [REDACTED_API_KEY]')
+  assert.equal(restored.getSession(targetId, session.id).project, undefined)
+  assert.equal(restored.getSession(targetId, session.id).permission, undefined)
   assert.equal(restored.getSession(targetId, session.id).contextMode, 'clean')
   assert.equal(restored.getSession(targetId, session.id).archivedAtMs, archived.archivedAtMs)
   assert.equal(restored.listBots().find(b => b.id === first.id)?.permissionPreset, 'read-only')

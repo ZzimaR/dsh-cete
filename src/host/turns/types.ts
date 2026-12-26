@@ -1,6 +1,7 @@
 import type { MessageUsage, PublicAttachment, ToolStep } from '../../shared/types.ts'
 
 export interface TurnStreamCallbacks {
+  onChanges?: (changes: NonNullable<TurnOutput['changes']>) => void
   onReasoningDelta?: (delta: string) => void
   onTextDelta?: (delta: string) => void
   onToolCall?: (step: ToolStep) => void
@@ -8,6 +9,7 @@ export interface TurnStreamCallbacks {
 }
 
 export interface TurnOutput {
+  changes?: import('../../shared/types.ts').FileChange[]
   text: string
   reasoning?: string
   steps?: ToolStep[]

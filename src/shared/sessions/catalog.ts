@@ -1,3 +1,16 @@
+import type { AgentPermissionPreset } from '../types.ts'
+
+export interface SessionProject {
+  /** An empty path explicitly selects the managed workspace. */
+  cwd: string
+  extraCwds?: string[]
+}
+
+export interface SessionAccess {
+  project?: SessionProject
+  permission?: AgentPermissionPreset
+}
+
 /** Explicit session references never resolve through a display name or UI selection. */
 export interface SessionRef {
   targetId: string
@@ -20,7 +33,7 @@ export function historyTarget(targetId: string, sessionId?: string): HistoryTarg
   return sessionId === undefined ? targetId : { targetId, sessionId }
 }
 
-export interface SessionRecord {
+export interface SessionRecord extends SessionAccess {
   contextMode?: SessionContextMode
   parentSessionId?: string
   parentMessageId?: string
@@ -34,7 +47,7 @@ export interface SessionRecord {
   archivedAtMs?: number
 }
 
-export interface CreateSessionInput {
+export interface CreateSessionInput extends SessionAccess {
   contextMode?: SessionContextMode
   title: string
   clientRequestId?: string
@@ -72,9 +85,10 @@ function validRequestId(value: unknown): value is string {
   return typeof value === 'string' && /^[a-zA-Z0-9._:-]{1,128}$/.test(value)
 }
 
-function publicSession({ parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
+function publicSession({ project, permission, parentSessionId, parentMessageId, contextMode, id, targetId, title, legacy, createdAtMs, updatedAtMs, archivedAtMs }: StoredSession): SessionRecord {
   return {
     id, targetId, title, legacy, createdAtMs, updatedAtMs,
+    ...(project && { project }), ...(permission && { permission }),
     ...(contextMode ? { contextMode } : {}),
     ...(parentSessionId ? { parentSessionId, parentMessageId } : {}),
     ...(archivedAtMs !== undefined ? { archivedAtMs } : {}),
@@ -103,6 +117,10 @@ function validCatalog(data: unknown, targetId: string): data is SessionCatalogDa
       if (item.legacy || !item.parentSessionId || !ids.has(item.parentSessionId) ||
           typeof item.parentMessageId !== 'string' || !item.parentMessageId) return false
     }
+    if (item.project !== undefined && (item.legacy || typeof item.project?.cwd !== 'string' ||
+      (item.project.extraCwds !== undefined && (!Array.isArray(item.project.extraCwds) ||
+        item.project.extraCwds.some((path: unknown) => typeof path !== 'string'))))) return false
+    if (item.permission !== undefined && !['read-only', 'workspace-write', 'auto', 'danger-full-access'].includes(item.permission)) return false
     if (!validTimestamps(item)) return false
     ids.add(item.id)
     if (item.clientRequestId !== undefined) {
@@ -170,6 +188,7 @@ export class SessionCatalog {
       throw this.options.error('Branches inherit the source context mode.', 'CETE_INVALID_ARGS')
     }
     return this.insert(data, {
+      project: source.project, permission: source.permission === 'read-only' ? 'read-only' : undefined,
       contextMode: source.contextMode, clientRequestId: input.clientRequestId,
       title: input.title ?? (source.title || new Date().toISOString()),
     }, {
@@ -195,6 +214,9 @@ export class SessionCatalog {
         if (existing.parentSessionId !== branch?.parentSessionId || existing.parentMessageId !== branch?.parentMessageId) {
           throw this.options.error('Session request already used for a different source.', 'CETE_INVALID_ARGS')
         }
+        if (JSON.stringify(existing.project) !== JSON.stringify(input.project) || existing.permission !== input.permission) {
+          throw this.options.error('Session request already used with different project settings.', 'CETE_INVALID_ARGS')
+        }
         if ((existing.contextMode ?? 'standard') !== (contextMode ?? 'standard')) {
           throw this.options.error('Session request already used with a different context mode.', 'CETE_INVALID_ARGS')
         }
@@ -203,6 +225,7 @@ export class SessionCatalog {
     }
     const now = Date.now()
     const row: StoredSession = {
+      ...(input.project && { project: input.project }), ...(input.permission && { permission: input.permission }),
       id: globalThis.crypto.randomUUID(), targetId: data.targetId, legacy: false, title, ...(contextMode ? { contextMode } : {}),
       createdAtMs: now, updatedAtMs: now, ...(clientRequestId ? { clientRequestId } : {}),
       ...(branch ? { parentSessionId: branch.parentSessionId, parentMessageId: branch.parentMessageId } : {}),
@@ -229,6 +252,17 @@ export class SessionCatalog {
     }
     row.updatedAtMs = now
     this.options.write({ ...data, sessions: data.sessions.map(item => item === previous ? row : item) })
+    return publicSession(row)
+  }
+
+  configure(id: string, permission?: AgentPermissionPreset, extraCwds?: string[]): SessionRecord {
+    const data = this.load()
+    const row = this.find(data, id)
+    if (permission) row.permission = permission
+    else delete row.permission
+    if (row.project && extraCwds) row.project = { ...row.project, extraCwds }
+    row.updatedAtMs = Math.max(row.updatedAtMs, Date.now())
+    this.options.write(data)
     return publicSession(row)
   }
 

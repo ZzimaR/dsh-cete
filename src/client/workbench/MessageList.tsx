@@ -11,7 +11,8 @@ import { ceteApi } from '../api.ts'
 import { BotAvatar, type AvatarState } from '../avatars.tsx'
 import { ContextTraceBar, DivingIndicator, formatDuration, processSummary, MessageActions, ThinkingBlock, ToolSteps } from '../chatParts.tsx'
 import { Icon } from '../icons.tsx'
-import { isPreviewName } from '../../shared/workspacePreview.ts'
+import { ChangeCard } from '../FileChanges.tsx'
+import { isPreviewName, imageName } from '../../shared/workspacePreview.ts'
 import { BotInlineChip, SafeMarkdown, type WorkspaceLinks } from '../markdown.tsx'
 import { formatTime, type EditorMode, type Conversation } from './display.tsx'
 import { UserMessage, type MessageEdit } from './UserMessage.tsx'
@@ -61,17 +62,18 @@ export function MessageList({
   useEffect(() => {
     if (!lastMessage) return
     const controller = new AbortController()
-    void ceteApi.listWorkspaceFiles(selectedId, controller.signal, true).then(snapshot => {
+    void ceteApi.listWorkspaceFiles(selectedId, controller.signal, true, conversation.sessionId).then(snapshot => {
       if (controller.signal.aborted) return
       const files = snapshot.files.filter(f => f.kind === 'file' && isPreviewName(f.name)
-        && f.size && f.size <= 256 * 1024).map(f => f.name)
+        && f.size && f.size <= (imageName.test(f.name) ? 4 * 1024 * 1024 : 256 * 1024)).map(f => f.name)
       // Match complete names, including before Chinese prose, without taking suffixes of paths or emails.
       const alternatives = files.sort((a, b) => b.length - a.length).map(name => name.replaceAll('.', '\\.')).join('|')
-      const pattern = new RegExp('(?<![\\w.@/\\\\-])(?:' + alternatives + ')(?![\\w@/\\\\-]|\\.\\w)', 'gu')
-      setLinks(files.length ? { room: selectedId, names: new Set(files), pattern } : undefined)
+      const nested = String.raw`(?:[\p{L}\p{N}_-][\p{L}\p{N}_.-]*[/\\]){1,24}[\p{L}\p{N}_.-]+\.[a-zA-Z0-9]+`
+      const pattern = new RegExp('(?<![\\w.@/\\\\-])(?:' + [nested, alternatives].filter(Boolean).join('|') + ')(?![\\w@/\\\\-]|\\.\\w)', 'gu')
+      setLinks({ room: selectedId, root: snapshot.workspaceDir, names: new Set(files), pattern })
     }).catch(() => { if (!controller.signal.aborted) setLinks(undefined) })
     return () => controller.abort()
-  }, [selectedId, selectedBot.cwd, lastMessage])
+  }, [selectedId, selectedBot.cwd, conversation.sessionId, lastMessage])
   const workspace = links?.room === selectedId ? links : undefined
 
   const handleDeleteMessage = async (messageId: string) => {
@@ -245,6 +247,7 @@ export function MessageList({
           {msg.outdatedBasis && <div className="cete_hint">{t("历史回复 · 共享结论已失效或待确认")}</div>}
           {renderPermissionNotice(sender, msg.steps, msg.error)}
           {body ? <SafeMarkdown workspace={workspace} text={body} /> : null}
+          {!!msg.changes?.length && <ChangeCard changes={msg.changes} target={selectedId} message={msg.id} />}
           {msg.reviewTaskId && <ReviewReceipt key={selectedId + msg.id} id={msg.reviewTaskId} conversationId={selectedId} sessionId={conversation.sessionId}
             reviewer={review?.[1]} reviewerId={msg.reviewerBotId} revisions={review?.[2]} />}
           {failed ? (

@@ -6,7 +6,7 @@ import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 import { deepSeekIcon } from '../settings/deepseek-icon.ts'
 
-function permissionSummary(bot: PublicBotRecord) {
+export function permissionSummary(bot: PublicBotRecord) {
   if (bot.kind === 'room') return t("频道权限")
   if (bot.mode === 'chat') return t("仅对话")
   if (bot.permissionPreset === 'read-only') return t("只读")
@@ -24,18 +24,18 @@ function permissionSummary(bot: PublicBotRecord) {
   }
 }
 
-export function PickerMenu({ id, label, children, onDismiss }: {
-  id: string; label: string; children: React.ReactNode; onDismiss?: () => void
+export function PickerMenu({ id, label, children, onDismiss, anchor }: {
+  id: string; label: string; anchor?: string; children: React.ReactNode; onDismiss?: () => void
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
   useLayoutEffect(() => {
     const panel = ref.current
-    const group = panel?.parentElement?.querySelector('.cete_model_picker')
+    const group = anchor ? document.getElementById(anchor) : panel?.parentElement?.querySelector('.cete_model_picker')
     if (!open || !panel || !group) return
     const place = () => {
       const rect = group.getBoundingClientRect()
-      panel.style.left = Math.max(8, Math.min(rect.right - panel.offsetWidth, innerWidth - panel.offsetWidth - 8)) + 'px'
+      panel.style.left = Math.max(8, Math.min((anchor ? rect.left : rect.right - panel.offsetWidth), innerWidth - panel.offsetWidth - 8)) + 'px'
       panel.style.top = Math.max(8, rect.top - panel.offsetHeight - 7) + 'px'
     }
     place()
@@ -47,7 +47,7 @@ export function PickerMenu({ id, label, children, onDismiss }: {
       observer.disconnect()
       window.removeEventListener('resize', place)
     }
-  }, [open])
+  }, [open, anchor])
   return <div ref={ref} id={id} popover="auto" role="dialog" aria-label={label} className="cete_model_menu"
     data-ready={open} onKeyDown={event => { if (event.key === 'Escape') event.stopPropagation() }}
     onToggle={event => {
@@ -183,17 +183,17 @@ function EffortMenu<T extends string>({ config, preview, setPreview }: {
   </PickerMenu>
 }
 
-export function ProjectAccess({ bot, edit }: { bot: PublicBotRecord; edit: () => void }) {
-  const label = permissionSummary(bot)
+export function ProjectAccess({ bot, id, menu, summary }: { bot: PublicBotRecord; id: string; menu: string; summary?: string }) {
+  const label = summary ?? permissionSummary(bot)
   const title = [bot.name, t("项目目录与权限"), label].join(' · ')
-  return <button type="button" className="cete_project_access" title={title} aria-label={title}
-    aria-haspopup="dialog" onClick={edit}>
+  return <button type="button" className="cete_project_access" id={id} popoverTarget={menu} title={title} aria-label={title}
+    aria-haspopup="dialog">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M12 2.5c2.6 1.9 5.4 2.9 8 3.4v5.3c0 4.7-3.4 8.2-8 10.3-4.6-2.1-8-5.6-8-10.3V5.9c2.6-.5 5.4-1.5 8-3.4Z" />
       <path d="m8.8 11.8 2.1 2.1 4.5-4.6" />
     </svg>
-    {bot.mode === 'agent' && bot.kind === 'bot' && <span>{label}</span>}
+    {(bot.kind === 'room' || bot.mode === 'agent') && <span>{label}</span>}
   </button>
 }
 

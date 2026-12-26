@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { legacySessionId, type SessionContextMode, type SessionListItem } from '../../shared/sessions/catalog.ts'
+import { legacySessionId, type SessionAccess, type SessionContextMode, type SessionListItem } from '../../shared/sessions/catalog.ts'
 import { ceteApi } from '../api.ts'
 import { t } from '../i18n.ts'
 import type { Submission } from '../useOutbox.ts'
 import type { WorkbenchPreferences } from '../workbenchPreferences.ts'
 
-export type WorkSession = SessionListItem & { draft?: boolean; confirmedId?: string }
+export type WorkSession = SessionListItem & { draft?: boolean; confirmedId?: string; projectSource?: string }
 export type WorkSessions = ReturnType<typeof useWorkSessions>
 
 export function sessionTitle(row: WorkSession) {
@@ -84,22 +84,16 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     setSelections(prev => new Map(prev).set(id, sessionId))
     setBrowser(false)
   }, [])
-  const start = useCallback((id: string, mode: SessionContextMode = prefs.defaultContextMode) => {
+  const start = useCallback((id: string, mode: SessionContextMode = prefs.defaultContextMode, projectSource?: string) => {
     const draftId = 'draft:' + requestId()
     const now = Date.now()
     setDrafts(prev => [{
-      targetId: id, id: draftId, title: '', contextMode: mode, legacy: false, draft: true,
+      targetId: id, id: draftId, title: '', projectSource, contextMode: mode, legacy: false, draft: true,
       messageCount: 0, createdAtMs: now, updatedAtMs: now,
     }, ...prev])
     choose(id, draftId)
     return draftId
   }, [choose, prefs.defaultContextMode])
-  const started = useRef(false)
-  useEffect(() => {
-    if (!targetId || started.current) return
-    started.current = true
-    if (prefs.startNewSession) start(targetId)
-  }, [targetId, prefs.startNewSession, start])
 
   const key = selections.get(targetId) ?? legacySessionId(targetId)
   const discardEmpty = useCallback((id: string, target: string) => {
@@ -112,9 +106,46 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
       return next
     })
   }, [])
-  const active = [...drafts, ...(catalog.get(targetId) ?? [])].find(row => row.targetId === targetId && row.id === key)
+  const selected = [...drafts, ...(catalog.get(targetId) ?? [])].find(row => row.targetId === targetId && row.id === key)
+  const source = selected?.projectSource && catalog.get(targetId)?.find(row => row.id === selected.projectSource)
+  const confirmed = selected?.confirmedId && catalog.get(targetId)?.find(row => row.id === selected.confirmedId)
+  const active = confirmed && selected ? {
+    ...selected, project: confirmed.project, permission: confirmed.permission,
+  } : source && selected ? {
+    ...selected, project: selected.project ?? source.project,
+    permission: Object.hasOwn(selected, 'permission') ? selected.permission : source.permission === 'read-only' ? 'read-only' as const : undefined,
+  } : selected
+  const started = useRef(false)
+  useEffect(() => {
+    if (!targetId || started.current || !catalog.has(targetId)) return
+    started.current = true
+    if (prefs.startNewSession) start(targetId, undefined, active?.project ? active.projectSource ?? active.id : undefined)
+  }, [targetId, catalog, active, prefs.startNewSession, start])
+
   const sessionId = key === legacySessionId(targetId) || active?.draft ? undefined : key
-  const unavailable = Boolean(sessionId && !active)
+  const unavailable = Boolean(sessionId && !active || selected?.projectSource && (!source || !source.project))
+  const configure = async (access: SessionAccess) => {
+    if (!active || active.confirmedId || creating.current.has(key)) throw new Error(t("设置未保存"))
+    if (active.draft) {
+      setDrafts(prev => prev.map(row => row.id === key ? { ...row, ...access } : row))
+      return
+    }
+    const saved = await ceteApi.changeSession({ action: 'configure', botId: targetId, sessionId: key, ...access })
+    revisions.current.set(targetId, (revisions.current.get(targetId) ?? 0) + 1)
+    setCatalog(prev => new Map(prev).set(targetId, (prev.get(targetId) ?? []).map(row =>
+      row.id === key ? { ...row, ...saved, permission: saved.permission } : row)))
+  }
+  const openProject = async (cwd: string, title: string, permission?: SessionAccess['permission']) => {
+    const rows = await ceteApi.listSessions(targetId)
+    const existing = rows.find(row => row.archivedAtMs === undefined && row.project?.cwd === cwd)
+    const chosen = existing ?? await ceteApi.changeSession({
+      action: 'create', botId: targetId, title, project: { cwd }, permission,
+      clientRequestId: requestId(), contextMode: prefs.defaultContextMode,
+    })
+    if (chosen.project?.cwd) await ceteApi.recentProjects(chosen.project.cwd).catch(() => undefined)
+    await refresh(targetId)
+    choose(targetId, chosen.id)
+  }
   const setMode = (mode: SessionContextMode) => {
     if (!active?.confirmedId && !creating.current.has(key)) setDrafts(prev => prev.map(row => row.id === key ? { ...row, contextMode: mode } : row))
   }
@@ -142,6 +173,7 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     try {
       const title = active.title || (prefs.previewDraftTitle && draftTitle(submission.text)) || t("新会话")
       const session = await ceteApi.changeSession({
+        project: active.project, permission: active.permission,
         action: 'create', botId: targetId, title, clientRequestId: key, contextMode: active.contextMode ?? 'standard',
       })
       if (!session.id || session.targetId !== targetId || session.legacy) throw new Error(t("创建会话失败"))
@@ -167,11 +199,13 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
     return (composing?.id === row.id ? composing.title : draftTitle(text)) || t("新会话")
   }
   const pendingIds = new Set(drafts.map(row => row.confirmedId).filter(Boolean))
-  const all = [...drafts, ...[...catalog.values()].flat().filter(row => !pendingIds.has(row.id))]
+  const all = [...drafts.map(row => row.projectSource ? {
+    ...row, project: catalog.get(row.targetId)?.find(item => item.id === row.projectSource)?.project,
+  } : row), ...[...catalog.values()].flat().filter(row => !pendingIds.has(row.id))]
   const sorted = all.sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
     (b.lastAtMs ?? b.updatedAtMs) - (a.lastAtMs ?? a.updatedAtMs))
   return {
-    drafts, selections, catalog, restoreDrafts,
+    drafts, selections, catalog, restoreDrafts, configure, openProject,
     key, active, discardEmpty, sorted, refresh, start, choose, setMode, save, pin, pins, browser, setBrowser, titleFor,
     error: failed === targetId && Boolean(targetId), unavailable, pending: pending.has(key),
     onComposingChange: (isComposing: boolean, text: string) => setComposing(isComposing ? { id: key, title: draftTitle(text) } : undefined),

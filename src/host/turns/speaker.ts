@@ -221,6 +221,7 @@ export async function executeSpeakerTurn(
   let partialText = ''
   let partialReasoning = ''
   const partialSteps: ToolStep[] = []
+  let partialChanges: TurnOutput['changes']
   let publicTask: CollabTaskRecord | undefined
   let replyCommitted = false
   let modelUsedForErr = ''
@@ -277,6 +278,7 @@ export async function executeSpeakerTurn(
     })
 
     const callbacks: TurnStreamCallbacks = {
+      onChanges: changes => { partialChanges = changes },
       onReasoningDelta: (delta) => {
         if (turnController.signal.aborted) return
         turnWatchdog.touch()
@@ -310,8 +312,9 @@ export async function executeSpeakerTurn(
 
     const { output, trace } = await runModel(services, run, item, turnsExecuted, route, turnController.signal, callbacks)
 
+    partialChanges = output.changes
     if (turnController.signal.aborted) throw new CeteError('Turn cancelled.', 'CETE_ABORTED')
-    if (roomMode === 'roundtable' && isRoundtablePass(item, output, replies)) {
+    if (!output.changes?.length && roomMode === 'roundtable' && isRoundtablePass(item, output, replies)) {
       if (replacesMessageId) run.removePassedReply(replacesMessageId)
       replyCommitted = true
       if (publicTask) services.tasks.markCompleted(publicTask.id, output.text)
@@ -355,6 +358,7 @@ export async function executeSpeakerTurn(
       ...replyMetadata(),
       ...(replacesMessageId ? { resumeContext } : {}),
       ...(publicMentionNames.length > 0 ? { mentionedBotNames: publicMentionNames } : {}),
+      changes: output.changes,
       text: output.text,
       sharedDecisionRefs: services.memory.publicationRefs(collabContext.decisionRefs),
       ...(output.reasoning ? { reasoning: output.reasoning } : {}),
@@ -395,6 +399,7 @@ export async function executeSpeakerTurn(
         ...resumeContext,
         replyIds: [...(resumeContext.replyIds ?? []), ...replies.map(reply => reply.id)],
       },
+      changes: partialChanges,
       text: partialText.trim(),
       ...(item.objective ? { handoffObjective: item.objective } : {}),
       ...(partialReasoning.trim() ? { reasoning: partialReasoning.trim() } : {}),

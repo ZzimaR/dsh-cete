@@ -195,7 +195,7 @@ Ask the reviewer in **Task Center** to compare two possible video titles, then s
 
 ### Assignment and review
 
-Type `@name` and a task, then select **Add reviewer**. Cancel the arrangement to restore an unedited draft. After approval, click a filename for a read-only preview of UTF-8 text up to 256 KiB. Only files matching the reviewed fingerprint are shown. Suspected credentials are masked. Press Esc to close.
+Type `@name` and a task, then select **Add reviewer**. Cancel the arrangement to restore an unedited draft. After approval, click a filename for a read-only preview of UTF-8 text up to 256 KiB or PNG, JPEG, GIF and WebP images up to 4 MiB. Only files matching the reviewed fingerprint are shown. Suspected credentials are masked. Press Esc to close.
 
 For independent review, choose **＋ → Review delivery** in a room and type `@Writer @Editor List three launch milestones with dates and owners`. Check the roles above your draft. Click the retry tag to cycle between 0 and 3 revisions. The default is one. This applies to just this message.
 
@@ -292,6 +292,22 @@ The host saves submissions and continues when the tab disconnects. Reopen the co
 | Channel notes | Channel panel or channel editor | All members in the current channel |
 | Standing role memory | Agent editor → Advanced | The selected agent, subject to channel memory settings |
 | Skill bindings | Agent editor → Models and Skills | Always enabled, matched to the request, or manually invoked |
+
+**Use one agent across projects**
+
+1. Click the folder in the composer and choose **Open folder…**. Desktop opens the system picker. In DSH enter a path on the host. Opening a folder for the first time creates a project session for this agent or room. Existing conversations keep using the agent or room directory.
+2. Switching projects resumes the latest unarchived session for that agent or room in the selected project. New conversations keep the current project. Filter by project in the sidebar. Removing a shortcut from the 24 recent paths leaves files and sessions intact. Choose **Managed workspace** for the Cete-managed directory.
+3. To reference another repository in the same task, add it under **Extra** in a saved project session. The primary directory stays the same. Desktop treats additional folders as read-only.
+4. The permission button changes the current session only. Desktop projects offer read-only access or confirmation before writes. DSH lists the presets available on the host. Chat mode has no file tools. Read-only agent restrictions still apply. New sessions and branches do not copy temporary permission increases.
+5. Use **Project memory and conventions** to write up to 2,400 characters of build instructions, delivery conventions or other notes. Standard sessions share notes only within the same agent or room and primary directory. Clean sessions skip these notes. Existing user, agent and room memories retain their own scopes.
+
+**Review files and undo changes**
+
+Click a file link such as `reports/result.csv` in a reply to preview the current file in the side panel. CSV previews show up to 250 rows and 50 columns. The change card below a reply opens the recorded diff and both versions. Expand the card to see more than three files.
+
+- Capture covers supported file tools in the primary directory. Each UTF-8 version is limited to 256 KiB, with up to 64 files and 4 MiB of content per turn. Shell commands, binaries, links, suspected secrets and changes that cannot be fully compared are excluded from undo.
+- Confirm undo or reapply for one file at a time. Undoing a creation deletes the file. Refresh if the current content, permissions or path no longer match. Other repository files are left alone.
+- Versions live in the local Cete data directory and are removed when the corresponding message is cleared. Desktop portable backups exclude project bindings, session permissions, project notes and file snapshots.
 
 **Work across directories**
 

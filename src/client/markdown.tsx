@@ -1,3 +1,4 @@
+import { isPreviewPath } from '../shared/workspacePreview.ts'
 import { WebLink, WorkspaceLink } from './WorkspaceLink.tsx'
 import { SourceLines } from './SourceLines.tsx'
 import { createMentionIndex } from '../shared/mentions.ts'
@@ -28,7 +29,7 @@ export async function copyCodeText(text: string): Promise<boolean> {
   }
 }
 
-export type WorkspaceLinks = { room: string; names: Set<string>; pattern: RegExp }
+export type WorkspaceLinks = { root?: string; room: string; names: Set<string>; pattern: RegExp }
 
 export interface BotMentionCtxValue extends ReturnType<typeof createMentionIndex<PublicBotRecord>> {
   workspace?: WorkspaceLinks
@@ -192,16 +193,25 @@ function renderPlainWithBotMentions(
   return out
 }
 
+export function linkedFile(workspace: WorkspaceLinks | undefined, raw: string) {
+  if (!workspace) return
+  const root = workspace.root?.replaceAll('\\', '/').replace(/\/$/, '')
+  let name = raw.replaceAll('\\', '/').replace(/^\.\//, '')
+  if (root && name.startsWith(root + '/')) name = name.slice(root.length + 1)
+  return workspace.names.has(name) || name.includes('/') && isPreviewPath(name) ? name : undefined
+}
+
 function renderProse(text: string, key: string, mention: BotMentionCtxValue) {
   const workspace = mention.workspace
   if (!workspace) return renderPlainWithBotMentions(text, key, mention)
   const out: React.ReactNode[] = []
   let offset = 0
   for (const match of text.matchAll(workspace.pattern)) {
-    const file = match[0]
+    const file = linkedFile(workspace, match[0])
+    if (!file) continue
     out.push(...renderPlainWithBotMentions(text.slice(offset, match.index), key + '-' + offset, mention),
       <WorkspaceLink key={key + '-file-' + match.index} room={workspace.room} file={file}>{file}</WorkspaceLink>)
-    offset = match.index + file.length
+    offset = match.index + match[0].length
   }
   out.push(...renderPlainWithBotMentions(text.slice(offset), key + '-' + offset, mention))
   return out
@@ -227,8 +237,8 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
       if (matchedBot) {
         nodes.push(<BotInlineChip key={k} bot={matchedBot} onSelect={mention.onSelect} />)
       } else {
-        const file = codeText.replace(/^\.\//, '')
-        nodes.push(mention.workspace?.names.has(file)
+        const file = linkedFile(mention.workspace, codeText)
+        nodes.push(mention.workspace && file
           ? <WorkspaceLink key={k} room={mention.workspace.room} file={file}>{codeText}</WorkspaceLink>
           : <code key={k}>{codeText}</code>)
       }
@@ -243,9 +253,9 @@ function renderInline(text: string, keyPrefix: string, mention: BotMentionCtxVal
       if (/^https?:\/\//i.test(href)) {
         nodes.push(<WebLink key={k} href={href}>{renderInline(m[7], k, EMPTY_MENTION)}</WebLink>)
       } else {
-        const file = href.replace(/^\.\//, '')
+        const file = linkedFile(mention.workspace, href)
         const label = renderInline(m[7], k, EMPTY_MENTION)
-        nodes.push(mention.workspace?.names.has(file)
+        nodes.push(mention.workspace && file
           ? <WorkspaceLink key={k} room={mention.workspace.room} file={file}>{label}</WorkspaceLink>
           : <span key={k} title={href}>{label}</span>)
       }

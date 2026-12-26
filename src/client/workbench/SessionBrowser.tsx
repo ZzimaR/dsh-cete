@@ -53,7 +53,7 @@ export function SessionBrowser({ sessions, bots, targetId, titleFor, choose, onH
   const rows = sessions.sorted.filter(row => targets.has(row.targetId) &&
     (!scope || row.targetId === scope) && archived === (row.archivedAtMs !== undefined))
   const filtered = rows.filter(row => !needle ||
-    [titleFor(row), targets.get(row.targetId), roster.get(row.targetId)?.description, row.lastPreview].some(part => part?.toLocaleLowerCase().includes(needle)))
+    [titleFor(row), row.project?.cwd, targets.get(row.targetId), roster.get(row.targetId)?.description, row.lastPreview].some(part => part?.toLocaleLowerCase().includes(needle)))
   useEffect(() => {
     if (history) return
     // The current target is refreshed separately by useWorkSessions.
@@ -125,7 +125,7 @@ export function SessionBrowser({ sessions, bots, targetId, titleFor, choose, onH
               {avatarFor(roster.get(row.targetId)!, 28, 'idle', false)}
               <strong>{titleFor(row)}</strong>
               <small title={new Date(row.lastAtMs ?? row.updatedAtMs).toLocaleString(getLocale())}>
-                {targets.get(row.targetId)} · {row.draft ? t("草稿") : t("{count} 条消息", { count: row.messageCount })} · {timestamp.format(row.lastAtMs ?? row.updatedAtMs)}
+                {targets.get(row.targetId)}{row.project && ' · ' + (row.project.cwd || t("托管工作区"))} · {row.draft ? t("草稿") : t("{count} 条消息", { count: row.messageCount })} · {timestamp.format(row.lastAtMs ?? row.updatedAtMs)}
               </small>
             </button>
             {!row.draft && <button className="cete_icon_btn" title={sessions.pins.has(row.id) ? t("取消置顶") : t("置顶")} aria-pressed={sessions.pins.has(row.id)} onClick={() => sessions.pin(row.id)}><Icon name="pin" size={15} /></button>}

@@ -238,7 +238,8 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
   const startSession = (target: string, text?: string) => {
     if (!selectItem(target)) return
     // A handoff starts clean. Only the explicitly selected text crosses targets.
-    const draftKey = sessions.start(target, text ? 'clean' : undefined)
+    const draftKey = sessions.start(target, text ? 'clean' : undefined,
+      target === selectedId && !text && sessions.active?.project ? sessions.active.projectSource ?? sessions.active.id : undefined)
     if (text) conversation.setTextForId(draftKey, text)
     setHandoff(false)
     requestAnimationFrame(() => textareaRef.current?.focus())
@@ -669,7 +670,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
       {!narrow && <SidebarResize split={preview !== 'closed'} />}
 
       {/* ── Main ── */}
-      <DeliveryPreview view={mainView + sessions.key} onPreview={onPreview} onLayout={setPreview}>
+      <DeliveryPreview sessionId={sessions.active?.projectSource ?? sessionId} view={mainView + sessions.key} onPreview={onPreview} onLayout={setPreview}>
       <section className="cete_main" data-drawer-suspended={drawer === 'suspended'}>
         <ConversationHeader archived={archived} hasUnread={!sidebarOpen && bots.some(isUnread)} onCreateWithButler={() => setWizard('single')} sidebarOpen={sidebarOpen} projectDrawerOpen={projectDrawerOpen}
           isBotActivityTab={isBotActivityTab} modeMenuOpen={modeMenuOpen}
@@ -940,7 +941,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
             />
             <DeliveryQueue conversation={conversation} />
             <fieldset className="cete_compose_scope" disabled={sessions.pending}>
-            <MessageComposer key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={openSettings} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
+            <MessageComposer sessions={sessions} key={sessions.key} modelStatus={status} needsCredential={needsCredential} onConfigure={openSettings} sessionId={sessionId} onComposingChange={sessions.onComposingChange}
               onBotSaved={updated => setBots(prev => prev.map(b => b.id === updated.id ? updated : b))}
               onMissingKey={() => setKeyPrompt(true)}
               onEditAccess={() => setEditorMode({ open: true, target: selectedBot, ...(!window.ceteDesktop && selectedBot.kind === 'bot' && selectedBot.mode === 'chat'
@@ -954,7 +955,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
         ) : null}
         </div>
         {selectedBot && isBotActivityTab && (
-          <ConversationPanel key={selectedBot.id} id={selectedBot.id} close={() => setBotTab('messages')}
+          <ConversationPanel sessionId={sessions.active?.projectSource ?? sessionId} key={sessions.key} id={selectedBot.id} close={() => setBotTab('messages')}
             edit={() => setEditorMode({ open: true, target: selectedBot, workspace: true })}>
             <TeamActivity activityLoading={activityLoading} activityError={activityError}
                 selectItem={(id: string, sid?: string) => { selectItem(id); sessions.choose(id, sid ?? legacySessionId(id)) }} teammateLink={teammateLink} loadTeamActivity={loadTeamActivity}
@@ -962,7 +963,7 @@ export function WorkbenchPanel({ configForm, viewer, needsCredential }: Workbenc
           </ConversationPanel>
         )}
         {selectedBot?.kind === 'room' && drawer ? (
-          <ProjectDrawer
+          <ProjectDrawer sessionId={sessions.active?.projectSource ?? sessionId} bound={!!sessions.active?.project}
             key={sessions.key}
             focus={patrolTarget}
             onJump={task => {

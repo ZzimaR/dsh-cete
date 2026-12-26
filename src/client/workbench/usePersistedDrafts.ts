@@ -12,6 +12,8 @@ type SavedDraft = {
   title?: string
   createdAtMs?: number
   clean?: boolean
+  readOnly?: boolean
+  projectSource?: string
   confirmedId?: string
 }
 const temporary = /^draft:\d{1,10}(?:-\d{1,10}){3}$/
@@ -33,6 +35,7 @@ function read(bot: PublicBotRecord, storage: Storage): SavedDraft[] {
       (temporary.test(row.key) || named.test(row.key) || row.key === legacySessionId(bot.id)) &&
       typeof row.text === 'string' && row.text.trim() && safe(row.text) &&
       (row.title === undefined || (typeof row.title === 'string' && row.title.length <= 160 && safe(row.title))) &&
+      (row.projectSource === undefined || (typeof row.projectSource === 'string' && named.test(row.projectSource))) &&
       (row.confirmedId === undefined || (typeof row.confirmedId === 'string' && named.test(row.confirmedId))))
   } catch { return [] }
 }
@@ -68,7 +71,8 @@ export function usePersistedDrafts(
           const at = Number.isSafeInteger(row.createdAtMs) ? row.createdAtMs! : Date.now()
           restored.push({
             id: row.key, targetId: bot.id, title: row.title ?? '', draft: true, legacy: false,
-            contextMode: row.clean === true ? 'clean' : 'standard', confirmedId: row.confirmedId,
+            ...(row.readOnly === true && { permission: 'read-only' as const }),
+            contextMode: row.clean === true ? 'clean' : 'standard', confirmedId: row.confirmedId, projectSource: row.projectSource,
             createdAtMs: at, updatedAtMs: at, messageCount: 0,
           })
         }
@@ -85,7 +89,8 @@ export function usePersistedDrafts(
         const entries = byTarget.get(target) ?? []
         entries.push(draft ? {
           key, text, title: draft.title, createdAtMs: draft.createdAtMs, clean: draft.contextMode === 'clean',
-          current: selections.get(target) === key, confirmedId: draft.confirmedId,
+          readOnly: draft.permission === 'read-only' || undefined,
+          current: selections.get(target) === key, confirmedId: draft.confirmedId, projectSource: draft.projectSource,
         } : { key, text })
         byTarget.set(target, entries)
       }

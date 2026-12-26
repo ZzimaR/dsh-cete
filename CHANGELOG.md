@@ -6,12 +6,20 @@
 
 ### 简体中文
 
+- 输入框可切换项目、打开文件夹或回到托管目录。同一角色或群聊可按项目保留会话和手写约定。权限菜单只调整当前会话，选项取决于宿主。
+- 点击交付文件可在侧栏查看文本、Markdown、CSV 和图片。回复下方列出已记录的文件改动和行数。逐文件核对差异并确认后可撤销或重新应用。仅支持主目录内完整记录的受支持文本，不涵盖终端、二进制文件或已有其他改动的版本。
+- 更新后重启即可，原会话沿用原目录，不回填旧版本。桌面便携备份不携带项目绑定、会话授权、项目约定或文件快照。
+
 - 在群消息下保存决策时，可补充决定依据和重新评估条件。新验收任务能回看原始委托文字，验收详情会提示执行人与验收人加载的共同群记忆条数。共享记录不等于独立佐证。
 - 后台任务和验收各自检索。用户纠正和返工可生成待确认经验，保留来源与适用范围。记忆中心支持到期、修订、归纳、分歧处理和撤销。验收通过不能证明经验产生了收益。
 - DSH 兼容范围和包名不变。升级前备份 Cete 数据，升级后重启。首次打开自动扩展 SQLite 结构。若降级，使用旧版本和升级前备份。旧任务不补链接，删除原消息后无法回看原文。
 - 语义召回默认关闭，开启后相关性和时效判断可能产生额外调用。建议或自动写入下，任务经验提取与整理也可能使用后台模型。要停用这些后台分析，可选择手动写入或关闭后台模型。此次不启用研究采集。
 
 ### English
+
+- Switch projects, open a folder or return to the managed workspace from the composer. Each agent or room can keep separate project conversations and user-written notes. The permission menu affects the current session only and reflects host capabilities.
+- Open text, Markdown, CSV and image deliveries in the side panel. Recorded changes and line counts appear below replies. Review a diff and confirm undo or reapply per file. Only fully captured, supported text files in the primary folder qualify. Shell commands, binary files and diverged versions are excluded.
+- Restart after upgrading. Existing conversations keep their directories and old versions are not backfilled. Desktop portable backups omit project bindings, session permissions, project notes and file snapshots.
 
 - Room decisions can record a rationale and conditions for reconsideration. New review deliveries link to the original request text and report how many room memories both parties loaded. Common records do not constitute independent evidence.
 - Workers and reviewers retrieve separately. Corrections and revisions can produce pending lessons with sources and scope. Memory Center supports expiration, revisions, consolidation, disputes and undo. Approval alone cannot establish that a lesson helped.

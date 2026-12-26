@@ -1,6 +1,6 @@
 import { t } from './i18n.ts'
 import { OpenFile } from './WorkspaceLink.tsx'
-import { isPreviewName } from '../shared/workspacePreview.ts'
+import { imageName, isPreviewName } from '../shared/workspacePreview.ts'
 import React, { useContext, useCallback, useEffect, useRef, useState } from 'react'
 import type { AgentPermissionPreset, WorkspaceHost, PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
@@ -29,7 +29,7 @@ function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 
 }
 
 export function ProjectDrawer({
-  focus, onJump,
+  focus, onJump, sessionId, bound,
   taskState,
   workspaceHost,
   room,
@@ -42,6 +42,8 @@ export function ProjectDrawer({
   onOpenBot,
   onClose,
 }: {
+  sessionId?: string
+  bound?: boolean
   taskState: ConversationTasks
   focus?: PatrolIssue
   onJump: (task: CollabTaskRecord) => void
@@ -106,14 +108,14 @@ export function ProjectDrawer({
     filesRequest.current = request
     setLoadingFiles(true)
     try {
-      const snapshot = await ceteApi.listWorkspaceFiles(room.id, request.signal)
+      const snapshot = await ceteApi.listWorkspaceFiles(room.id, request.signal, false, sessionId)
       if (!request.signal.aborted) setWorkspace(snapshot)
     } catch {
       if (!request.signal.aborted) setWorkspace(null)
     } finally {
       if (!request.signal.aborted) setLoadingFiles(false)
     }
-  }, [room.id])
+  }, [room.id, sessionId])
 
   useEffect(() => {
     setWorkspace(null)
@@ -256,13 +258,14 @@ export function ProjectDrawer({
               <button
                 type="button"
                 className="cete_proj_btn"
-                disabled={savingCwd}
+                disabled={bound || savingCwd}
                 onClick={() => {
                   setCwdError('')
+                  if (bound) return
                   setFolders(folders ? null : { cwd: room.cwd ?? '', extraCwds: room.extraCwds ?? [], writeCwds: initialWriteCwds(room) })
                 }}
               >
-                {folders ? t("取消") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
+                {bound ? t("会话项目") : folders ? t("取消") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
               </button>
               {activeDir?.workspaceDir ? (
                 <button
@@ -354,7 +357,7 @@ export function ProjectDrawer({
                 <ul className="cete_proj_file_list">
                   {activeDir.files.map(f => {
                     const previewable = activeDir.isPrimary && f.kind === 'file' && isPreviewName(f.name)
-                      && f.size !== undefined && f.size <= 256 * 1024
+                      && f.size !== undefined && f.size <= (imageName.test(f.name) ? 4 * 1024 * 1024 : 256 * 1024)
                     const label = <>
                         <span className="cete_proj_file_ico" data-dir={f.kind === 'dir' || undefined}>
                           <Icon name={f.kind === 'dir' ? 'folder' : 'file'} size={13} />

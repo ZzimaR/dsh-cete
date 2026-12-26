@@ -56,7 +56,6 @@ export function ConversationSidebar({
   const [inbox, setInbox] = useState(false)
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [status, setStatus] = useState<SessionFilter>('active')
-  const recent = sessionList(sessions.sorted, selectedId, sessions.key, sessions.pins, status, prefs, titleFor)
   useLayoutEffect(() => {
     if (sessions.key.startsWith('draft:')) { setInbox(false); setStatus('active') }
   }, [sessions.key])
@@ -83,9 +82,12 @@ export function ConversationSidebar({
   const soloBots = bots.filter(b => b.kind === 'bot')
   const allRooms = bots.filter(b => b.kind === 'room')
   const groupFor = (room: PublicBotRecord) => channelGroupName(groups, room.id)
-  const projects = [...new Set(allRooms.map(room => room.cwd ?? ''))]
+  const projectOf = (row: WorkSession) => row.project?.cwd ?? bots.find(b => b.id === row.targetId)?.cwd ?? ''
+  const projects = [...new Set([...bots.map(bot => bot.cwd ?? ''), ...sessions.sorted.map(projectOf)])]
   const filter = sidebarLayout === 'project' && projects.includes(project) ? project : '*'
-  const rooms = allRooms.filter(room => filter === '*' || filter === (room.cwd ?? ''))
+  const visible = filter === '*' ? sessions.sorted : sessions.sorted.filter(row => projectOf(row) === filter)
+  const recent = sessionList(visible, selectedId, sessions.key, sessions.pins, status, prefs, titleFor)
+  const rooms = allRooms.filter(room => filter === '*' || filter === (room.cwd ?? '') || visible.some(row => row.targetId === room.id))
 
   const channels = new Map<string, PublicBotRecord[]>()
   for (const room of rooms) {
@@ -217,9 +219,9 @@ export function ConversationSidebar({
             <button type="button" className="cete_text_action" onClick={() => setStatus('active')}>{t("无匹配会话，清除筛选")}</button>}
           {!collapsed.recent && !inbox && recent.map(row => (
             <button type="button" key={row.id} className="cete_session_row" aria-current={row.id === sessions.key}
-              title={titleFor(row)} onClick={() => openSession(row)}>
+              title={[titleFor(row), row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
               <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft ? 'edit' : 'dshQueue'} size={14} />
-              <span>{titleFor(row)}{prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}</span>
+              <span>{titleFor(row)}{row.project && <em>{row.project.cwd || t("托管工作区")}</em>}{prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}</span>
               {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
               <small>{row.draft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
             </button>

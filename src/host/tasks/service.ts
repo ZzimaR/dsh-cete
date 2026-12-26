@@ -23,7 +23,7 @@ const PREVIEW = 800
 const PAGE = 6000
 
 // Only a claimed reviewer may load the unpublished candidate, never a task list or status tool.
-export interface ReviewSubmission extends RecallEvidence, Pick<MessageRecord, 'text' | 'durationMs' | 'modelUsed' | 'usage' | 'steps' | 'contextTrace' | 'reasoning'> {
+export interface ReviewSubmission extends RecallEvidence, Pick<MessageRecord, 'text' | 'durationMs' | 'modelUsed' | 'usage' | 'changes' | 'steps' | 'contextTrace' | 'reasoning'> {
   toolFree?: boolean
   proofs: string[]
 }

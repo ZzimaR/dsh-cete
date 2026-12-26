@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ContextTrace, ToolStep } from '../shared/types.ts'
 import { Icon } from './icons.tsx'
 import { WorkspaceLink } from './WorkspaceLink.tsx'
-import { BotInlineChip, SafeMarkdown, useBotMention, type WorkspaceLinks } from './markdown.tsx'
+import { linkedFile, BotInlineChip, SafeMarkdown, useBotMention, type WorkspaceLinks } from './markdown.tsx'
 
 export function formatDuration(ms: number): string {
   if (!Number.isFinite(ms) || ms <= 0) return t("0 秒")
@@ -172,8 +172,8 @@ function StepDetail({ step, live, workspace }: { step: ToolStep; live: boolean; 
   const shell = kind === 'command'
   const command = shell && typeof args?.command === 'string' ? args.command : ''
   const path = args?.file_path ?? args?.path
-  const file = typeof path === 'string' ? path.replace(/^\.\//, '') : ''
-  const linked = workspace && (kind === 'read' || kind === 'edit') && workspace.names.has(file)
+  const file = typeof path === 'string' ? linkedFile(workspace, path) : undefined
+  const linked = workspace && file && (kind === 'read' || kind === 'edit')
   const raw = prettyArgs(step.argsPreview)
   const result = step.resultPreview
   const copyLabel = command ? t("复制命令") : result ? t("复制结果") : t("复制参数")

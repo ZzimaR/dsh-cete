@@ -1,4 +1,5 @@
-import type { SessionListItem, SessionRecord } from '../shared/sessions/catalog.ts'
+import type { ChangeDetail } from '../shared/types.ts'
+import type { SessionAccess, SessionListItem, SessionRecord } from '../shared/sessions/catalog.ts'
 import type { Consolidation, Finding, MemorySource } from '../shared/consolidation.ts'
 import type { TaskTextPage, HistorySearchHit, ScheduledRun, ScheduledTask, TeamDraft } from '../shared/types.ts'
 import type {
@@ -156,8 +157,8 @@ export const ceteApi = {
     return res.bot
   },
 
-  async listWorkspaceFiles(botId: string, signal?: AbortSignal, previewOnly = false): Promise<WorkspaceFilesSnapshot> {
-    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`/api/cete/workspace-files?botId=${encodeURIComponent(botId)}${previewOnly ? '&preview=1' : ''}`, { signal })
+  async listWorkspaceFiles(botId: string, signal?: AbortSignal, previewOnly = false, sessionId?: string): Promise<WorkspaceFilesSnapshot> {
+    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`/api/cete/workspace-files?botId=${encodeURIComponent(botId)}${previewOnly ? '&preview=1' : ''}${sessionId ? '&sessionId=' + encodeURIComponent(sessionId) : ''}`, { signal })
   },
 
   async deleteBot(id: string, deleteWorkspace = false): Promise<{ workspaceRemoved?: boolean }> {
@@ -202,7 +203,26 @@ export const ceteApi = {
     return (await fetchJson<{ sessions: SessionListItem[] }>('/api/cete/sessions?botId=' + encodeURIComponent(botId))).sessions
   },
 
-  async changeSession(input: { botId: string } & (
+  changeDetail(botId: string, sessionId: string | undefined, message: string, change: string, action?: 'undo' | 'redo') {
+    const params = new URLSearchParams({ botId, message, change })
+    if (sessionId) params.set('sessionId', sessionId)
+    return fetchJson<ChangeDetail>('/api/cete/changes?' + params, action
+      ? { method: 'POST', body: JSON.stringify({ action, confirm: change }) } : {})
+  },
+
+  recentProjects(cwd?: string, remove = false) {
+    return fetchJson<{ paths: string[] }>('/api/cete/projects', cwd
+      ? { method: 'POST', body: JSON.stringify({ cwd, remove }) } : {})
+  },
+
+  projectNotes(botId: string, sessionId: string, notes?: string, expected?: string) {
+    return fetchJson<{ notes: string }>('/api/cete/sessions', {
+      method: 'POST', body: JSON.stringify({ botId, sessionId, action: 'notes', notes, expected }),
+    })
+  },
+
+  async changeSession(input: { botId: string } & SessionAccess & (
+    | { action: 'configure'; sessionId: string }
     | { action: 'create'; title: string; contextMode: 'standard' | 'clean'; clientRequestId: string }
     | { action: 'rename'; sessionId: string; title: string }
     | { action: 'branch'; sessionId: string; messageId: string; title: string; clientRequestId: string }
@@ -452,8 +472,10 @@ export const ceteApi = {
     return fetchJson<{ tasks: CollabTaskRecord[]; activeCount: number }>(`/api/cete/tasks${query ? `?${query}` : ''}`)
   },
 
-  previewWorkspaceFile(botId: string, file: string, signal: AbortSignal) {
-    return fetchJson<{ text: string | null }>('/api/cete/workspace-preview?' + new URLSearchParams({ botId, file }), { signal })
+  previewWorkspaceFile(botId: string, file: string, signal: AbortSignal, sessionId?: string) {
+    const params = new URLSearchParams({ botId, file })
+    if (sessionId) params.set('sessionId', sessionId)
+    return fetchJson<{ text: string | null }>('/api/cete/workspace-preview?' + params, { signal })
   },
 
   previewDelivery(reviewTask: string, conversationId: string, file: string, signal: AbortSignal, sessionId?: string) {

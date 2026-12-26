@@ -17,7 +17,7 @@ function historyFiles(dir: string, key: string) {
   }
 }
 
-export function openHistory(dir: string, key: string, cursorScope?: string): SessionHistory {
+export function openHistory(dir: string, key: string, cursorScope?: string, versions = () => dir): SessionHistory {
   const files = historyFiles(dir, key)
   if (cursorScope) rejectLinks(Object.values(files))
   return new SessionHistory({
@@ -25,6 +25,13 @@ export function openHistory(dir: string, key: string, cursorScope?: string): Ses
     revision: () => fileRevision(files.messages),
     readMessages: () => readJsonFile<MessageRecord[]>(files.messages, []),
     writeMessages: messages => atomicWriteJson(files.messages, messages, true),
+    discardVersions(messages) {
+      for (const msg of messages) for (const entry of msg.changes ?? []) {
+        if (!/^[a-f0-9-]{36}$/.test(entry.id)) continue
+        try { rmSync(join(versions(), 'change-' + entry.id + '.json'), { force: true }) }
+        catch { /* The history mutation has already committed. */ }
+      }
+    },
     readSummary: () => readJsonFile<HistorySummary | null>(files.summary, null),
     writeSummary: summary => atomicWriteJson(files.summary, summary),
     readCompaction: () => readJsonFile<CompactionSummary | null>(files.compaction, null),
@@ -41,7 +48,7 @@ export function removeHistory(dir: string, key: string): void {
   try { rmSync(files.messages, { force: true }) } catch {}
 }
 
-function rejectLinks(paths: string[]): void {
+export function rejectLinks(paths: string[]): void {
   for (const path of paths) {
     if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
       throw new CeteError('Session storage cannot use symbolic links.', 'CETE_RUN_FAILED')
