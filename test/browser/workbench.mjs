@@ -165,7 +165,7 @@ async function checkGuide(browser, room, bots) {
     await shell.getByText('如何验收', { exact: true }).click()
     await openUtility(shell, '使用指南')
     assert.equal(await shell.locator('.cete_starter:disabled').count(), 4)
-    await shell.getByRole('button', { name: '返回工作台' }).click()
+    await shell.getByRole('button', { name: '返回工作台', exact: true }).click()
     await shell.locator('.cete_item').filter({ hasText: worker.name }).first().click()
     await shell.locator('.cete_suggest_item').first().click()
     assert.ok(await input.inputValue())
