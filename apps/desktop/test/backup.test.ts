@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
@@ -13,8 +13,13 @@ test('desktop portable backup restores isolated session text and reviewed data w
   const root = testTempDir(t, 'cete-backup-')
   const data = join(root, 'data')
   const store = new CeteStore(data)
+  store.openStarter('room-council')
   const targetId = 'bot-architect'
-  const session = store.createSession(targetId, { title: 'Changes', contextMode: 'clean' })
+  const project = join(realpathSync.native(root), 'local-workspace')
+  mkdirSync(project)
+  const session = store.createSession(targetId, {
+    title: 'Changes', contextMode: 'clean', project: { cwd: project }, permission: 'workspace-write',
+  })
   const ref = { targetId, sessionId: session.id }
   store.appendMessage(targetId, message('legacy'))
   store.appendMessage(ref, { ...message('test sk-12345678901234567890'), reasoning: 'private reasoning' })
@@ -48,7 +53,7 @@ test('desktop portable backup restores isolated session text and reviewed data w
   assert.equal(new BackupManager(root).applyPending(), 'export')
   assert.equal(manager.status()?.state, 'complete')
   const text = readFileSync(job.path, 'utf8')
-  assert.doesNotMatch(text, /private-dir|private-value|PRIVATE_KEY|provider.invalid|sk-123456|private reasoning|withdrawable publication/)
+  assert.doesNotMatch(text, /local-workspace|private-dir|private-value|PRIVATE_KEY|provider.invalid|sk-123456|private reasoning|withdrawable publication/)
   const restore = manager.preview('restore', job.path)
   assert.equal(restore.messages, 4)
   manager.queue(restore.token)
@@ -62,6 +67,8 @@ test('desktop portable backup restores isolated session text and reviewed data w
   const restored = new CeteStore(data)
   assert.equal(restored.getMessages(targetId).length, 1)
   assert.equal(restored.getMessages(ref)[0]?.text, 'test [REDACTED_API_KEY]')
+  assert.equal(restored.getSession(targetId, session.id).project, undefined)
+  assert.equal(restored.getSession(targetId, session.id).permission, undefined)
   assert.equal(restored.getSession(targetId, session.id).contextMode, 'clean')
   assert.equal(restored.getSession(targetId, session.id).archivedAtMs, archived.archivedAtMs)
   assert.equal(restored.listBots().find(b => b.id === first.id)?.permissionPreset, 'read-only')
@@ -79,6 +86,7 @@ test('legacy profile import never opens source databases and can be canceled', t
   const root = testTempDir(t, 'cete-import-')
   const source = join(root, 'source')
   const legacy = new CeteStore(source)
+  legacy.openStarter('room-council')
   legacy.appendMessage('room-council', message('old discussion'))
   writeFileSync(join(source, 'memory.sqlite'), 'not a database')
   const manager = new BackupManager(root)
@@ -100,7 +108,7 @@ test('reject unsafe profile contents, links and interrupted staged restores', t 
   const data = join(root, 'data')
   const source = join(root, 'selected')
   const manager = new BackupManager(root)
-  new CeteStore(data).appendMessage('bot-architect', message('intact'))
+  new CeteStore(data).appendMessage('bot-assistant', message('intact'))
   new CeteStore(source)
   assert.throws(() => manager.preview('export', data))
   const preview = manager.preview('import', source)
@@ -108,7 +116,7 @@ test('reject unsafe profile contents, links and interrupted staged restores', t 
   writeFileSync(join(root, 'incoming-' + preview.token + '.json'), '{"version":1}')
   manager.applyPending()
   assert.equal(manager.status()?.state, 'failed')
-  assert.equal(new CeteStore(data).getMessages('bot-architect')[0]?.text, 'intact')
+  assert.equal(new CeteStore(data).getMessages('bot-assistant')[0]?.text, 'intact')
   const bad = join(root, 'bad.json')
   writeFileSync(bad, JSON.stringify({ version: 1, bots: [{ kind: 'bot', id: 'bot-../outside' }], sessions: [] }))
   assert.throws(() => manager.preview('restore', bad))

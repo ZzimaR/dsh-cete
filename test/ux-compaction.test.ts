@@ -239,6 +239,7 @@ test('unique avatars for AI-created team bots and rooms, plus 300s default timeo
   assert.equal(cfg.defaultTimeoutSec, 300)
 
   const store = new CeteStore(dir)
+  store.openStarter('room-council')
   const createdBots = [
     store.saveBot({ name: '产品经理', kind: 'bot', mode: 'agent' }),
     store.saveBot({ name: '设计师', kind: 'bot', mode: 'chat' }),

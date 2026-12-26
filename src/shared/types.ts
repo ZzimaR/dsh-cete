@@ -287,7 +287,24 @@ export interface ToolStep {
   endedAtMs?: number
 }
 
+export interface FileChange {
+  id: string
+  file: string
+  kind: 'add' | 'edit' | 'delete'
+  added: number
+  removed: number
+}
+
+export interface ChangeDetail {
+  before: string | null
+  after: string | null
+  state: 'applied' | 'undone' | 'conflict'
+  writable: boolean
+  lines: { type: 'add' | 'delete' | 'same'; value: string }[]
+}
+
 export interface MessageRecord {
+  changes?: FileChange[]
   /** Versions of shared room conclusions directly used in this reply. No source IDs or text. */
   sharedDecisionRefs?: Array<{ id: string; updatedAtMs: number }>
   /** Read-time flag only. The original message remains unchanged. */

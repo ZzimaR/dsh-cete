@@ -2,6 +2,7 @@ import { redactSecrets } from '../memory/extraction.ts'
 import { ReplyTelemetry } from './telemetry.ts'
 import type { JobSettledData } from '@deepseek-ai/dsh-jobs'
 import { type ShellJobTracker, trackShellChecks } from './shell-job.ts'
+import { ChangeJournal } from '../execution/changes.ts'
 import { coordinateFileWrites } from '../execution/file-writes.ts'
 import { visibleTools } from './tool-catalog.ts'
 import { permissionIssue } from '../../shared/permissionIssues.ts'
@@ -106,9 +107,15 @@ export class DshAgentRunner {
       throw new CeteError('DSH Agent runtime (ctx.agents) is unavailable in this profile.', 'CETE_AGENT_UNAVAILABLE')
     }
 
-    const workspace = resolveWorkingDirectory(this.deps.store, bot, collabContext?.room)
+    const targetId = collabContext?.conversationId ?? bot.id
+    const session = this.deps.store.getSession(targetId, collabContext?.sessionId)
+    const workspace = resolveWorkingDirectory(this.deps.store, bot, collabContext?.room, session)
+    // A room or a delegated turn cannot elevate an individual member's policy.
+    const permission = bot.permissionPreset === 'read-only' || session.permission === 'read-only' ? 'read-only'
+      : targetId === bot.id ? session.permission ?? bot.permissionPreset : bot.permissionPreset
     const desktop = safeGetService(this.deps.ctx, 'ceteDesktop') === true
 
+    const journal = new ChangeJournal(this.deps.store, session, workspace.cwd, bot.id, desktop)
     let inheritedParent: SessionId | undefined = parentSessionId
     if (!inheritedParent && typeof agents.currentInitiator === 'function') {
       try {
@@ -163,7 +170,7 @@ export class DshAgentRunner {
         meta: {
           cwd: workspace.cwd,
           ...(desktop ? {
-            ceteWorkspace: desktopFolderGrants(this.deps.store, workspace, bot, collabContext?.room, liveState?.inspectOnly),
+            ceteWorkspace: desktopFolderGrants(this.deps.store, workspace, bot, collabContext?.room, liveState?.inspectOnly, session),
           } : {}),
           origin: 'subagent' as const,
           ...(inheritedParent ? { parentSession: inheritedParent } : {}),
@@ -192,8 +199,9 @@ export class DshAgentRunner {
               return next()
             })
           } else coordinateFileWrites(agentCtx, this.deps.store.dataDir, workspace.cwd, liveState?.assertWriteAllowed, {
+            journal,
             allowedRoots: [workspace.cwd, ...workspace.extraCwds],
-            enforceRoots: workspace.extraCwds.length > 0 && bot.permissionPreset !== 'danger-full-access',
+            enforceRoots: (!!session.project || workspace.extraCwds.length > 0) && permission !== 'danger-full-access',
           })
           // Cete's own tools are global; without this an Agent bot can cete_ask itself and deadlock/recurse.
           // Also enforce per-role deniedTools and QA hard read-only write-tool restrictions.
@@ -205,7 +213,7 @@ export class DshAgentRunner {
           } | undefined
           this.deps.recordDiscoveredPresetTools(visibleTools(tools, agentScope))
           if (tools && typeof tools.restrict === 'function') {
-            applyToolDenyList(tools, getDeniedAgentTools(bot))
+            applyToolDenyList(tools, getDeniedAgentTools({ ...bot, permissionPreset: permission }))
           }
 
           // Mount scoped native memory & on-demand skill reader tools on every Agent session
@@ -470,7 +478,7 @@ export class DshAgentRunner {
               workspace.cwd,
               workspace.isRoomShared,
               workspace.extraCwds,
-              bot.permissionPreset,
+              permission,
               registration,
             )
             const fullSystem = `${effectiveSystem}${toolHint}${workspaceHint}${subagentHint}${dmHint}`.trim()
@@ -491,8 +499,8 @@ export class DshAgentRunner {
       }
 
       const agent = handle.agent
-      if (bot.permissionPreset) applyAgentPermission(this.deps.ctx, agent.session, bot.permissionPreset)
-      if (!desktop && workspace.extraCwds.length > 0 && !liveState?.inspectOnly && bot.permissionPreset !== 'read-only') {
+      if (permission) applyAgentPermission(this.deps.ctx, agent.session, permission)
+      if (!desktop && workspace.extraCwds.length > 0 && !liveState?.inspectOnly && permission !== 'read-only') {
         writableRoots = registerAdditionalWritableRoots(this.deps.ctx, agent.session, workspace.extraCwds)
       }
       registerSystemPrompt?.(writableRoots)
@@ -660,6 +668,8 @@ export class DshAgentRunner {
       const text = lastAssistantText || streamedText
       const usage = telemetry.result(route.contextWindow)
       return {
+        // Private consultations and inbox-only tasks have no public receipt to own the versions.
+        changes: callbacks?.onChanges || collabContext?.publishChanges ? journal.save() : undefined,
         text: text.trim() ? text : '(Agent completed without text output.)',
         ...(finalReasoning ? { reasoning: finalReasoning } : {}),
         ...(steps.length > 0 ? { steps } : {}),
@@ -667,6 +677,12 @@ export class DshAgentRunner {
         ...(usage ? { usage } : {}),
         modelUsed: `${route.provider}/${route.model}`,
       }
+    } catch (error) {
+      if (callbacks?.onChanges) {
+        const captured = journal.save()
+        if (captured) callbacks.onChanges(captured)
+      }
+      throw error
     } finally {
       this.historyScopes.delete(sessionId)
       signal.removeEventListener('abort', onAbort)

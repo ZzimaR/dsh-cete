@@ -1,4 +1,7 @@
-import { historyTarget, type SessionContextMode } from '../shared/sessions/catalog.ts'
+import { inspectChange, outsideData } from './execution/changes.ts'
+import { join } from 'node:path'
+import { containsSecretPattern } from '../shared/secret-patterns.ts'
+import { historyTarget, type SessionAccess, type SessionContextMode } from '../shared/sessions/catalog.ts'
 import { readFile } from 'node:fs/promises'
 import type { MemorySource } from '../shared/consolidation.ts'
 import { previewDelivery, previewWorkspaceFile } from './tasks/delivery-audit.ts'
@@ -11,7 +14,7 @@ import type { CeteRuntime } from './engine.ts'
 import { CeteError, errorMessage } from './errors.ts'
 import type { ConfirmPendingInput, CreateMemoryInput, UpdateMemoryInput } from './memory/service.ts'
 import { exportSkillToMarkdown, parseSkillMarkdown } from './skills/importer.ts'
-import { type SaveBotInput, type SaveSkillInput, toPublicAttachment, toPublicBot } from './store.ts'
+import { normalizeAndValidateCwd, type SaveBotInput, type SaveSkillInput, toPublicAttachment, toPublicBot } from './store.ts'
 
 const DANGEROUS_MIME_RE = /(?:svg|html|xhtml|xml|javascript|ecmascript)/i
 
@@ -62,8 +65,8 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
     return async (req: Request) => {
       try {
         const url = new URL(req.url)
-        const scopedQuery = url.pathname.endsWith('/outbox') || (req.method === 'GET' &&
-          ['/messages', '/history-search', '/tasks'].some(key => url.pathname.endsWith(key)))
+        const scopedQuery = url.pathname.endsWith('/outbox') || url.pathname.endsWith('/changes') || (req.method === 'GET' &&
+          ['/messages', '/history-search', '/tasks', '/workspace-files', '/workspace-preview'].some(key => url.pathname.endsWith(key)))
         if (url.searchParams.has('sessionId') && (!scopedQuery || url.searchParams.getAll('sessionId').length !== 1)) {
           throw new CeteError('This endpoint does not support a session selector.', 'CETE_INVALID_ARGS')
         }
@@ -83,6 +86,17 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
 
   return [
     {
+      path: '/api/cete/projects',
+      methods: ['GET', 'POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        if (req.method === 'GET') return jsonResponse({ paths: store.recentProjects() })
+        const body = await readJson<{ cwd: string; remove?: boolean }>(req)
+        if (typeof body?.cwd !== 'string') throw new CeteError('Invalid directory.', 'CETE_INVALID_ARGS')
+        return jsonResponse({ paths: store.recentProjects(body) })
+      }),
+    },
+    {
       path: '/api/cete/sessions',
       methods: ['GET', 'POST'],
       requestBody: 'buffered',
@@ -93,14 +107,38 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
           return jsonResponse({ ok: true, sessions: store.listSessions(target) })
         }
         const body = await readJson<{
-          botId: string; action: string; title: string; messageId?: string; clientRequestId?: string; contextMode?: SessionContextMode
-        }>(req, true)
+          botId: string; action: string; title: string; notes?: string; expected?: string; messageId?: string; clientRequestId?: string; contextMode?: SessionContextMode
+        } & SessionAccess>(req, true)
         if (!body?.botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
         const { botId, action, sessionId } = body
+        if (action === 'create' || action === 'configure') {
+          if (body.project && [body.project.cwd, ...(Array.isArray(body.project.extraCwds) ? body.project.extraCwds : [])].some(path =>
+            path && typeof path === 'string' && !outsideData(store, normalizeAndValidateCwd(path) ?? '', runtime.desktop))) {
+            throw new CeteError('禁止访问 Cete 个人数据目录。', 'CETE_INVALID_ARGS')
+          }
+          if (body.permission !== undefined && !runtime.getPermissionPresets().includes(body.permission)) {
+            throw new CeteError('所选权限不可用。', 'CETE_INVALID_ARGS')
+          }
+        }
         if (action === 'create' && sessionId === undefined) {
           return jsonResponse({ ok: true, session: store.createSession(botId, body) })
         }
         if (!sessionId) throw new CeteError('Missing session id.', 'CETE_INVALID_ARGS')
+        if (action === 'configure') {
+          runtime.outbox.assertIdle(botId)
+          if (runtime.tasks.countActiveTasks(botId, store.resolveSessionId(botId, sessionId))) {
+            throw new CeteError('有未完成的任务，请稍后调整权限。', 'CETE_RUN_ACTIVE')
+          }
+          return jsonResponse({ session: store.configureSession(botId, sessionId, body) })
+        }
+        if (action === 'notes') {
+          if (body.notes !== undefined && (typeof body.notes !== 'string' || body.notes.length > 2400 ||
+            typeof body.expected !== 'string' || containsSecretPattern(body.notes))) {
+            throw new CeteError('项目约定过长或含有疑似密钥。', 'CETE_INVALID_ARGS')
+          }
+          return jsonResponse({ notes: store.projectNotes(botId, sessionId,
+            body.notes === undefined ? undefined : { notes: body.notes, expected: body.expected! }) })
+        }
         if (action === 'branch' && body.messageId) {
           return jsonResponse({ ok: true, session: store.branchSession(botId, sessionId, body.messageId, body) })
         }
@@ -143,6 +181,17 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       fetch: wrap(async () => {
         const status = await runtime.getStatus()
         return jsonResponse(status)
+      }),
+    },
+    {
+      path: '/api/cete/starters',
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const body = await readJson<{ id: string }>(req)
+        const bot = store.openStarter(body?.id)
+        const names = new Map(store.listBots().map(member => [member.id, member.name]))
+        return jsonResponse({ id: bot.id, members: bot.memberIds.map(id => ({ id, name: names.get(id) })) })
       }),
     },
     {
@@ -247,7 +296,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
               const room = store.getBot(task.conversationId)
               const owner = store.getBot(task.ownerId)
               if (!room || room.kind !== 'room' || !owner) throw new CeteError('未找到工作区。', 'CETE_NOT_FOUND')
-              const { cwd } = resolveWorkingDirectory(store, owner, room)
+              const { cwd } = resolveWorkingDirectory(store, owner, room, store.getSession(room.id, sessionId))
               const text = await previewDelivery(cwd, task.acceptance, file)
               const response = jsonResponse({ text: text ?? null })
               response.headers.set('Cache-Control', 'no-store')
@@ -424,14 +473,35 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       }),
     },
     {
+      path: '/api/cete/changes',
+      methods: ['GET', 'POST'],
+      requestBody: 'buffered',
+      fetch: wrap(async req => {
+        const params = new URL(req.url).searchParams
+        const target = params.get('botId') ?? ''
+        const write = req.method === 'POST'
+        const sid = store.resolveSessionId(target, params.get('sessionId') ?? undefined, write)
+        const message = params.get('message') ?? ''
+        const id = params.get('change') ?? ''
+        if (!write) return jsonResponse(inspectChange(store, target, sid, message, id, runtime.desktop))
+        const body = await readJson<{ action: 'undo' | 'redo'; confirm: string }>(req)
+        if (body?.confirm !== id || !['undo', 'redo'].includes(body.action)) throw new CeteError('Confirm a file version.', 'CETE_INVALID_ARGS')
+        runtime.outbox.assertIdle(target)
+        if (runtime.tasks.countActiveTasks(target, sid)) throw new CeteError('请等待任务结束后再操作。', 'CETE_RUN_ACTIVE')
+        const release = store.claimConversation(target)
+        try { return jsonResponse(inspectChange(store, target, sid, message, id, runtime.desktop, body.action)) }
+        finally { release() }
+      }),
+    },
+    {
       path: '/api/cete/workspace-preview',
       methods: ['GET'],
       requestBody: 'buffered',
       fetch: wrap(async req => {
         const params = new URL(req.url, 'http://localhost').searchParams
         const file = params.get('file') ?? ''
-        const { workspaceDir, files } = store.listWorkspaceFiles(params.get('botId') ?? '', true)
-        const text = files.some(entry => entry.kind === 'file' && entry.name === file)
+        const { workspaceDir, isCustomCwd, status } = store.listWorkspaceFiles(params.get('botId') ?? '', true, params.get('sessionId') ?? undefined)
+        const text = status === 'ok' && (!isCustomCwd || outsideData(store, join(workspaceDir, file), runtime.desktop))
           ? await previewWorkspaceFile(workspaceDir, file) : undefined
         return jsonResponse({ text: text ?? null })
       }),
@@ -444,7 +514,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const url = new URL(req.url, 'http://localhost')
         const botId = url.searchParams.get('botId')?.trim()
         if (!botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
-        return jsonResponse({ ok: true, ...store.listWorkspaceFiles(botId, url.searchParams.get('preview') === '1') })
+        return jsonResponse({ ok: true, ...store.listWorkspaceFiles(botId, url.searchParams.get('preview') === '1', url.searchParams.get('sessionId') ?? undefined) })
       }),
     },
     {

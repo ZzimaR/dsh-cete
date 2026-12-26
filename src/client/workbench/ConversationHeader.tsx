@@ -113,10 +113,11 @@ export function ConversationHeader({
               {selectedBot.kind === 'room' ? (() => {
                 const activeMode: RoomMode = selectedBot.roomMode ?? 'relay'
                 const meta = ROOM_MODE_META[activeMode]
-                const cwdBase = selectedBot.cwd
-                  ? selectedBot.cwd.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || selectedBot.cwd
+                const workspace = active?.project ?? selectedBot
+                const cwdBase = workspace.cwd
+                  ? workspace.cwd.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || workspace.cwd
                   : ''
-                const extraCount = selectedBot.extraCwds?.length ?? 0
+                const extraCount = workspace.extraCwds?.length ?? 0
                 return (
                   <>
                   {cwdBase ? (
@@ -124,7 +125,7 @@ export function ConversationHeader({
                       type="button"
                       className="cete_header_cwd_pill"
                       data-active={projectDrawerOpen}
-                      title={[selectedBot.cwd, ...(selectedBot.extraCwds ?? [])].join('\n')}
+                      title={[workspace.cwd, ...(workspace.extraCwds ?? [])].join('\n')}
                       onClick={() => { setProjectDrawerOpen(v => !v); setModeMenuOpen(false) }}
                     >
                       <Icon name="folder" size={12} />

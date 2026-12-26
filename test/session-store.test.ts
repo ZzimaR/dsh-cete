@@ -8,10 +8,16 @@ import { testTempDir, trackDisposable } from './fixtures/cleanup.ts'
 const message = (text: string) => ({ role: 'user', text, status: 'done' } as const)
 const checkpoint = (summary: string) => ({ upToSeq: 1, summarizedCount: 1, summary, updatedAtMs: 123 })
 
+function sessionFixture(dir: string) {
+  const store = new CeteStore(dir)
+  store.openStarter('room-council')
+  return store
+}
+
 for (const targetId of ['bot-architect', 'room-council']) {
   test(`${targetId} keeps old files intact while two same-title sessions have independent histories`, t => {
     const dir = testTempDir(t, 'cete-session-store-')
-    const store = new CeteStore(dir)
+    const store = sessionFixture(dir)
     const history = join(dir, 'history', targetId + '.json')
     const compaction = join(dir, 'history', targetId + '.compaction.json')
     const oldMessages = JSON.stringify([{ ...message('original'), id: 'old', seq: 1, timestampMs: 123 }])
@@ -73,7 +79,7 @@ for (const targetId of ['bot-architect', 'room-council']) {
 }
 
 test('Explicit session references never fall back to the default or another target', t => {
-  const store = new CeteStore(testTempDir(t, 'cete-session-owner-'))
+  const store = sessionFixture(testTempDir(t, 'cete-session-owner-'))
   const targetId = 'bot-architect'
   store.appendMessage(targetId, message('private'))
   const foreign = store.createSession('room-council', { title: 'Channel' })
@@ -89,7 +95,7 @@ test('Explicit session references never fall back to the default or another targ
 
 test('Claims serialize named and legacy operations, cleanup includes archives and deletion invalidates handles', t => {
   const dir = testTempDir(t, 'cete-session-cleanup-')
-  const store = new CeteStore(dir)
+  const store = sessionFixture(dir)
   const peer = new CeteStore(dir)
   const targetId = 'bot-architect'
   const ref = { targetId, sessionId: store.createSession(targetId, { title: 'Review' }).id }
@@ -121,7 +127,7 @@ test('Claims serialize named and legacy operations, cleanup includes archives an
 })
 
 test('Cursor prefixes and an in-flight claim stay bound to the original session even with reused message ids', t => {
-  const store = new CeteStore(testTempDir(t, 'cete-session-cursor-'))
+  const store = sessionFixture(testTempDir(t, 'cete-session-cursor-'))
   const targetId = 'bot-architect'
   const make = () => ({ targetId, sessionId: store.createSession(targetId, { title: 'Review' }).id })
   const a = make()
@@ -146,7 +152,7 @@ test('Cursor prefixes and an in-flight claim stay bound to the original session 
 })
 
 test('Session routes reject foreign selectors instead of reading or deleting original history', async t => {
-  const store = new CeteStore(testTempDir(t, 'cete-session-routes-'))
+  const store = sessionFixture(testTempDir(t, 'cete-session-routes-'))
   const runtime = trackDisposable(t, new CeteRuntime({ get: () => undefined, effect: () => {} } as never, store))
   const routes = createCeteFetchRoutes(runtime)
   const botId = 'bot-architect'
@@ -167,7 +173,7 @@ test('Session routes reject foreign selectors instead of reading or deleting ori
 })
 
 test('An id wins over a newer agent name and a DM cannot become a shared room in place', t => {
-  const store = new CeteStore(testTempDir(t, 'cete-session-name-'))
+  const store = sessionFixture(testTempDir(t, 'cete-session-name-'))
   const targetId = 'bot-architect'
   const alias = store.saveBot({ name: targetId, kind: 'bot' })
   const session = store.createSession(alias.id, { title: 'Alias history' })
@@ -179,7 +185,7 @@ test('An id wins over a newer agent name and a DM cannot become a shared room in
 
 test('Bulk cleanup preflights other hosts before touching the first history', t => {
   const dir = testTempDir(t, 'cete-session-cleanup-')
-  const store = new CeteStore(dir)
+  const store = sessionFixture(dir)
   const peer = new CeteStore(dir)
   const ref = { targetId: 'bot-architect', sessionId: store.createSession('bot-architect', { title: 'Keep' }).id }
   store.appendMessage(ref, message('keep'))
@@ -195,7 +201,7 @@ test('Bulk cleanup preflights other hosts before touching the first history', t 
 
 test('A redirected session history cannot be read or overwritten', t => {
   const dir = testTempDir(t, 'cete-session-link-')
-  const store = new CeteStore(dir)
+  const store = sessionFixture(dir)
   const targetId = 'bot-architect'
   const ref = { targetId, sessionId: store.createSession(targetId, { title: 'Isolated' }).id }
   const root = join(dir, 'sessions')

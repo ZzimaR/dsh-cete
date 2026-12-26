@@ -98,7 +98,9 @@ function sanitize(value: Snapshot): Snapshot {
     return catalog(b, data).map((session, i) => {
       const messages = unique(rows[i]!.messages.map(message))
       check(messages.every((entry, idx) => idx === 0 || entry.seq > messages[idx - 1]!.seq))
-      return { session, messages }
+      // Local project paths and permissions never travel with a profile.
+      const { project, permission, ...portable } = session
+      return { session: portable, messages }
     })
   })
   const skills = unique(value.skills.map(s => ({

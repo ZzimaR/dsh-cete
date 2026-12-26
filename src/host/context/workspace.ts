@@ -1,16 +1,23 @@
+import type { SessionRecord } from '../../shared/sessions/catalog.ts'
+import { inspectPhysicalDirectory } from '../workspace-paths.ts'
+import { CeteError } from '../errors.ts'
 import { realpathSync } from 'node:fs'
 import type { AgentPermissionPreset, BotRecord } from '../../shared/types.ts'
 import { type CeteStore, normalizeAndValidateCwd, normalizeExtraCwds } from '../store.ts'
 import type { SkippedWritableRoot, WritableRootsRegistration } from '../turns/permissions.ts'
 
-export function resolveWorkingDirectory(store: CeteStore, speaker: BotRecord, room?: BotRecord): {
+export function resolveWorkingDirectory(store: CeteStore, speaker: BotRecord, room?: BotRecord, session?: SessionRecord): {
   cwd: string
   extraCwds: string[]
   isRoomShared: boolean
 } {
   const owner = room ?? speaker
-  const cwd = normalizeAndValidateCwd(owner.cwd) ?? store.ensureManagedWorkspaceDir(room ? 'room' : 'bot', owner.id)
-  return { cwd, extraCwds: normalizeExtraCwds(owner.extraCwds, cwd), isRoomShared: Boolean(room) }
+  const folder = session?.project ?? owner
+  if (session?.project && [folder.cwd, ...(folder.extraCwds ?? [])].some(path => path && !inspectPhysicalDirectory(path).ok)) {
+    throw new CeteError('项目文件夹已不可用，请重新选择。', 'CETE_INVALID_ARGS')
+  }
+  const cwd = normalizeAndValidateCwd(folder.cwd) ?? store.ensureManagedWorkspaceDir(room ? 'room' : 'bot', owner.id)
+  return { cwd, extraCwds: normalizeExtraCwds(folder.extraCwds, cwd), isRoomShared: Boolean(room) }
 }
 
 function permissionSnapshot(record?: BotRecord) {
@@ -22,24 +29,29 @@ function permissionSnapshot(record?: BotRecord) {
 
 /** Room turns use the room's grant set. A role-wide read-only policy always wins. */
 export function desktopFolderGrants(store: CeteStore, workspace: ReturnType<typeof resolveWorkingDirectory>,
-  speaker: BotRecord, room?: BotRecord, inspectOnly?: boolean) {
+  speaker: BotRecord, room?: BotRecord, inspectOnly?: boolean, session?: SessionRecord) {
   const owner = room ?? speaker
   const rolePolicy = permissionSnapshot(speaker)
   const roomPolicy = permissionSnapshot(room)
-  const permitted = owner.cwd ? owner.workspaceWriteCwds ?? [workspace.cwd]
+  const access = (row: SessionRecord) => JSON.stringify([row.project, row.permission, row.archivedAtMs])
+  const permitted = session?.project
+    ? session.permission === 'workspace-write' ? [workspace.cwd] : []
+    : session?.permission === 'workspace-write' && !room ? [workspace.cwd]
+    : owner.cwd ? owner.workspaceWriteCwds ?? [workspace.cwd]
     : [workspace.cwd, ...(owner.workspaceWriteCwds ?? [])]
   return {
-    role: speaker.name, room: room?.name, managed: !owner.cwd,
+    role: speaker.name, room: room?.name, managed: !(session?.project ?? owner).cwd,
     extraCwds: workspace.extraCwds,
-    writeCwds: speaker.permissionPreset === 'read-only' || inspectOnly ? [] : permitted,
+    writeCwds: session?.permission === 'read-only' || speaker.permissionPreset === 'read-only' || inspectOnly ? [] : permitted,
     // A message also updates updatedAtMs. Only permission changes invalidate the running turn.
     current: () => permissionSnapshot(store.getBot(speaker.id)) === rolePolicy &&
-      (!room || permissionSnapshot(store.getBot(room.id)) === roomPolicy),
+      (!room || permissionSnapshot(store.getBot(room.id)) === roomPolicy) &&
+      (!session || access(store.getSession(session.targetId, session.id)) === access(session)),
   }
 }
 
-export function reviewWorkspace(store: CeteStore, owner: BotRecord, room: BotRecord): string {
-  return realpathSync.native(resolveWorkingDirectory(store, owner, room).cwd)
+export function reviewWorkspace(store: CeteStore, owner: BotRecord, room: BotRecord, id?: string): string {
+  return realpathSync.native(resolveWorkingDirectory(store, owner, room, id ? store.getSession(room.id, id) : undefined).cwd)
 }
 
 function formatSkippedReason(item: SkippedWritableRoot): string {

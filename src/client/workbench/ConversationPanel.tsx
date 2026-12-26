@@ -6,17 +6,17 @@ import { ceteApi } from '../api.ts'
 import { t } from '../i18n.ts'
 import { Icon } from '../icons.tsx'
 
-function Files({ id, edit }: { id: string; edit: () => void }) {
+function Files({ id, edit, sessionId }: { id: string; sessionId?: string; edit: () => void }) {
   const [snapshot, setSnapshot] = useState<WorkspaceFilesSnapshot | null>()
   const [version, setVersion] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
     setSnapshot(undefined)
-    void ceteApi.listWorkspaceFiles(id, controller.signal).then(result => {
+    void ceteApi.listWorkspaceFiles(id, controller.signal, false, sessionId).then(result => {
       if (!controller.signal.aborted) setSnapshot(result)
     }).catch(() => { if (!controller.signal.aborted) setSnapshot(null) })
     return () => controller.abort()
-  }, [id, version])
+  }, [id, version, sessionId])
   return <div className="cete_side_files">
     <div>
       <button type="button" className="cete_text_action" title={snapshot?.workspaceDir} onClick={edit}>
@@ -36,7 +36,8 @@ function Files({ id, edit }: { id: string; edit: () => void }) {
   </div>
 }
 
-export function ConversationPanel({ children, id, edit, close }: {
+export function ConversationPanel({ children, id, edit, close, sessionId }: {
+  sessionId?: string
   children: ReactNode; id: string; edit: () => void; close: () => void
 }) {
   const [files, setFiles] = useState(false)
@@ -46,6 +47,6 @@ export function ConversationPanel({ children, id, edit, close }: {
       <button type="button" aria-pressed={files} onClick={() => setFiles(true)}>{t("工作区文件")}</button>
       <button type="button" className="cete_icon_btn" title={t("关闭")} onClick={close}><Icon name="close" size={16} /></button>
     </div>
-    <div className="cete_side_body">{files ? <Files id={id} edit={edit} /> : children}</div>
+    <div className="cete_side_body">{files ? <Files sessionId={sessionId} id={id} edit={edit} /> : children}</div>
   </aside>
 }

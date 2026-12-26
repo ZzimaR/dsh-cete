@@ -1,3 +1,4 @@
+import { prepareCouncil } from './starter-fixture.mjs'
 import { openUtility } from './navigation.mjs'
 // Run against a disposable DSH Web profile with the candidate installed.
 import assert from 'node:assert/strict'
@@ -83,7 +84,7 @@ async function checkMentions(page, room, bots) {
   const code = 'export interface Limit {\n  size: number\n}\n'
   const doc = '# Queue\n\n**Tasks**\n\n<script>void 0</script>'
   await page.route('**/api/cete/workspace-preview?*', route => route.fulfill({
-    json: { text: new URL(route.request().url()).searchParams.get('file') === 'readme.md' ? doc : code },
+    json: { text: ({ 'readme.md': doc, 'dir/readme.md': '# Nested document' })[new URL(route.request().url()).searchParams.get('file')] ?? code },
   }))
   const extra = ['Types', '工程鱼'].map((name, i) => ({ ...worker, name, id: 'bot-example' + i }))
   const messages = [
@@ -104,7 +105,7 @@ async function checkMentions(page, room, bots) {
   const body = reply.locator('.cete_turn_body')
   await body.locator('strong').first().waitFor()
   await body.locator('.cete_md_ref').first().waitFor()
-  assert.deepEqual(await body.locator('.cete_md_ref').allTextContents(), [...files.map(f => f.name), 'index.d.ts'])
+  assert.deepEqual(await body.locator('.cete_md_ref').allTextContents(), [...files.map(f => f.name), 'index.d.ts', 'dir/readme.md'])
   await body.locator('.cete_md_ref').first().click()
   const preview = shell.locator('.cete_file_preview')
   assert.equal(await preview.locator('pre').textContent(), code)
@@ -118,6 +119,9 @@ async function checkMentions(page, room, bots) {
   assert.equal(await preview.locator('script').count(), 0)
   await preview.getByRole('button', { name: '源码' }).click()
   assert.equal(await preview.locator('pre').textContent(), doc)
+  await preview.getByRole('button', { name: '关闭预览' }).click()
+  await body.locator('.cete_md_ref').last().click()
+  await preview.getByRole('heading', { name: 'Nested document' }).waitFor()
   await preview.getByRole('button', { name: '关闭预览' }).click()
   await page.unroute('**/api/cete/workspace-files?*')
   await page.unroute('**/api/cete/workspace-preview?*')
@@ -150,7 +154,7 @@ async function checkGuide(browser, room, bots) {
     await openWorkbench(page, shell)
     await shell.locator('.cete_item').filter({ hasText: room.name }).click()
     await shell.locator('.cete_starters').waitFor()
-    const worker = bots.find(bot => room.memberIds.includes(bot.id))
+    const worker = bots.find(bot => room.memberIds[0] === bot.id)
     const draft = '@' + worker.name + ' 帮我改进登录页的错误提示，保留原有逻辑。'
     await input.fill(draft)
     await shell.getByRole('button', { name: /加入验收/ }).click()
@@ -231,11 +235,12 @@ try {
   })
   await page.goto(url)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
+  await prepareCouncil(page)
   const shell = page.locator('.cete_shell')
   const bots = await page.evaluate(async () => (await (await fetch('/api/cete/bots')).json()).bots)
   const dm = bots.find(bot => bot.name === 'Moby')
   const room = bots.find(bot => bot.name === '鲸群议会')
-  assert.ok(dm && room, 'The profile must have its seeded bot and room.')
+  assert.ok(dm && room, 'Council fixture must include Moby and a room.')
 
   await checkGuide(browser, room, bots)
 
@@ -565,13 +570,13 @@ try {
   }
   await page.route('**/api/cete/outbox?*', busyRoom)
   await select(room.name)
-  const member = bots.find(bot => room.memberIds.includes(bot.id))
+  const member = bots.find(bot => room.memberIds[0] === bot.id)
   await input.fill('@' + member.name + ' check independently')
   await shell.getByRole('button', { name: '排队发送', exact: true }).waitFor()
   await shell.getByRole('button', { name: '并行派发', exact: true }).click()
   await page.waitForFunction(() => !document.querySelector('.cete_composer_input').value)
   assert.equal(roomRequests[0].dispatchMode, 'parallel')
-  const reviewer = bots.find(bot => room.memberIds.includes(bot.id) && bot.id !== member.id)
+  const reviewer = bots.find(bot => room.memberIds[1] === bot.id)
   await shell.getByRole('button', { name: '本条安排' }).click()
   await shell.getByText('交付验收', { exact: true }).click()
   await shell.getByRole('button', { name: '试填一个例子' }).click()

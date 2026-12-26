@@ -4,6 +4,8 @@ import { ceteApi } from './api.ts'
 import { t } from './i18n.ts'
 import { Icon } from './icons.tsx'
 
+import { ChangePreview, CsvTable } from './FileChanges.tsx'
+import { imageName } from '../shared/workspacePreview.ts'
 import { WebPreview } from './WebPreview.tsx'
 import { OpenPage, OpenFile, type Selection } from './WorkspaceLink.tsx'
 import { SafeMarkdown, copyCodeText } from './markdown.tsx'
@@ -35,7 +37,8 @@ function label(tab: Tab) {
   return tab.file?.file ?? tab.url?.host ?? t("新网页")
 }
 
-export function DeliveryPreview({ view, children, onPreview, onLayout }: {
+export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout }: {
+  sessionId?: string
   view: string
   children: ReactNode
   onPreview: (open: boolean) => void
@@ -75,7 +78,7 @@ export function DeliveryPreview({ view, children, onPreview, onLayout }: {
     onPreview(true)
     const file = next.file
     const existing = tabs.find(tab => file
-      ? tab.file?.room === file.room && tab.file.taskId === file.taskId && tab.file.file === file.file
+      ? tab.file?.room === file.room && tab.file.taskId === file.taskId && tab.file.change?.id === file.change?.id && tab.file.sessionId === file.sessionId && tab.file.file === file.file
       : !tab.file && tab.url?.href === next.url?.href)
     if (existing) {
       setTabs(tabs.map(tab => tab === existing ? { ...tab, trigger: next.trigger } : tab))
@@ -107,7 +110,7 @@ export function DeliveryPreview({ view, children, onPreview, onLayout }: {
   }
   const resize = (n: number) => setWidth(Math.max(32, Math.min(68, Math.round(n))))
   const expand = wide ? t("恢复分栏") : t("放大预览")
-  return <OpenFile.Provider value={file => open({ file, trigger: file.trigger })}>
+  return <OpenFile.Provider value={file => open({ file: file.taskId ? file : { ...file, sessionId }, trigger: file.trigger })}>
     <OpenPage.Provider value={window.ceteDesktop ? undefined : (url, trigger) => open({ url, trigger })}>
       <div className="cete_inspect" ref={host}>
         {children}
@@ -171,7 +174,7 @@ export function DeliveryPreview({ view, children, onPreview, onLayout }: {
           </header>
           {tabs.map(tab => <div key={tab.id} className="cete_preview_pane" role="tabpanel" hidden={tab.id !== current}
             id={id + '-pane-' + tab.id} aria-labelledby={id + '-tab-' + tab.id}>
-            {tab.file ? <FilePreview selection={tab.file} /> :
+            {tab.file?.change ? <ChangePreview selection={tab.file} /> : tab.file ? <FilePreview selection={tab.file} /> :
               <WebPreview url={tab.url} active={tab.id === current} onNavigate={url =>
                 setTabs(items => items.map(item => item.id === tab.id ? { ...item, url } : item))} />}
           </div>)}
@@ -188,7 +191,7 @@ function FilePreview({ selection }: { selection: Selection }) {
   useEffect(() => {
     const controller = new AbortController()
     const request = taskId ? ceteApi.previewDelivery(taskId, room, file, controller.signal, sessionId)
-      : ceteApi.previewWorkspaceFile(room, file, controller.signal)
+      : ceteApi.previewWorkspaceFile(room, file, controller.signal, sessionId)
     request.then(
       result => { if (!controller.signal.aborted) setText(result.text) },
       () => { if (!controller.signal.aborted) setText(null) },
@@ -204,7 +207,9 @@ function FilePreview({ selection }: { selection: Selection }) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   const markdown = (lang === 'md' || lang === 'mdx') && !!text && canFormat(text)
-  const rendered = markdown && !source
+  const csv = /\.csv$/i.test(file)
+  const rendered = (markdown || csv) && !source
+  const image = imageName.test(file) && text?.startsWith('data:image/')
   const copy = async () => {
     if (text == null) return
     const ok = await copyCodeText(text)
@@ -215,14 +220,16 @@ function FilePreview({ selection }: { selection: Selection }) {
   const copyLabel = copied === undefined ? t("复制原文") : copied ? t("已复制") : t("复制失败")
   const count = text ? text.split('\n').length : 0
   return <>
-    {text == null || !text.length ? <div className="cete_file_notice" role="status">
+    {image && text ? <div className="cete_file_doc"><img className="cete_raster" alt={file} src={text} /></div>
+      : text == null || !text.length ? <div className="cete_file_notice" role="status">
       {text === undefined ? t("加载中…") : text === '' ? t("文件为空")
+        : imageName.test(file) ? t("无法预览图片，请确认版本一致且不超过 4 MiB。")
         : delivery ? t("无法预览。请确认文件与验收时一致，且为不超过 256 KiB 的 UTF-8 文本。")
         : t("无法预览。请确认文件仍在主工作区，且为不超过 256 KiB 的 UTF-8 文本。")}
       {text !== undefined && <button type="button" className="cete_icon_btn" onClick={reload} title={t("刷新")}><Icon name="refresh" /></button>}
     </div> : <>
       <div className="cete_file_tools">
-        {markdown ? <div className="cete_file_modes">
+        {markdown || csv ? <div className="cete_file_modes">
           <button type="button" aria-pressed={rendered} onClick={() => setSource(false)}>{t("预览")}</button>
           <button type="button" aria-pressed={source} onClick={() => setSource(true)}>{t("源码")}</button>
         </div> : <span>{name}</span>}
@@ -235,7 +242,7 @@ function FilePreview({ selection }: { selection: Selection }) {
           <span aria-live="polite">{copied === undefined ? t("复制") : copyLabel}</span>
         </button>
       </div>
-      {rendered ? <div className="cete_file_doc" tabIndex={0}>
+      {rendered && csv ? <CsvTable text={text} /> : rendered ? <div className="cete_file_doc" tabIndex={0}>
         <SafeMarkdown text={text} botMentions={false} />
       </div> : <pre className="cete_file_source" tabIndex={0} data-wrap={wrap}
         style={{ '--digits': String(count).length } as React.CSSProperties}>

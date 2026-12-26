@@ -133,7 +133,7 @@ test('P1 E2E: messages-delete supports single delete, truncateAfter, 404, and 40
   const routes = createCeteFetchRoutes(runtime)
   const delRoute = routes.find(r => r.path === '/api/cete/messages-delete')!
 
-  const bot = store.listBots()[0]!
+  const bot = store.openStarter('bot-architect')
   const m1 = store.appendMessage(bot.id, { role: 'user', text: 'one', status: 'done' })
   const m2 = store.appendMessage(bot.id, { role: 'bot', text: 'two', status: 'done' })
   const m3 = store.appendMessage(bot.id, { role: 'user', text: 'three', status: 'done' })

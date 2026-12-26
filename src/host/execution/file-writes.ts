@@ -18,6 +18,7 @@ interface FileResolver {
 export interface FileWriteCoordinationOptions {
   allowedRoots?: readonly string[]
   enforceRoots?: boolean
+  journal?: import('./changes.ts').ChangeJournal
 }
 
 function expandTilde(rawPath: string): string {
@@ -117,11 +118,12 @@ export function coordinateFileWrites(
       signal.throwIfAborted()
       const target = await fs?.resolve?.(path, { cwd, signal })
       if (target) keys.add(target.targetKey)
-      if (allowedRoots) {
+      if (allowedRoots || options?.journal) {
         const destination = target && fs?.processPath
           ? fs.processPath(target)
           : resolveFallbackPath(cwd, target?.displayPath ?? path)
         destinationsToCheck.push([path, destination])
+        if (options?.journal) keys.add(options.journal.lock(destination))
       }
     }
     signal.throwIfAborted()
@@ -142,7 +144,10 @@ export function coordinateFileWrites(
         }
       }
       assertWriteAllowed?.()
-      return await next()
+      const capture = options?.journal?.begin(destinationsToCheck.map(([, path]) => path), exec.name, exec.arguments)
+      const result = await next()
+      if (!(result as { isError?: boolean } | undefined)?.isError) capture?.()
+      return result
     } finally {
       for (const release of releases) release()
     }

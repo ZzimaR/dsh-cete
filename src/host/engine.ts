@@ -604,7 +604,7 @@ export class CeteRuntime {
       ...(items.length > 0 && { itemized: true }),
       ...(input.requestMessageId && { requestMessageId: input.requestMessageId }),
       reviewer: { id: reviewer.id, name: reviewer.name },
-      workspace: reviewWorkspace(this.store, owner, room),
+      workspace: reviewWorkspace(this.store, owner, room, sessionId),
       checks,
     } : policy ? planAcceptance(policy, objective) : undefined
     const task = this.tasks.createTask({
@@ -840,6 +840,8 @@ export class CeteRuntime {
   ): Promise<SkillDraft> {
     return this.maintenance.draftSkillFromConversation(botId, options)
   }
+
+  get desktop() { return safeGetService(this.ctx, 'ceteDesktop') === true }
 
   getPermissionPresets() {
     return availablePermissionPresets(this.ctx)
@@ -1257,6 +1259,7 @@ export class CeteRuntime {
         ...collabContext,
         peers: childPeers,
         privateConsultation: !isAsyncTask || collabContext.privateConsultation,
+        publishChanges: isAsyncTask && collabContext.publishChanges,
         allowHandoff,
         handoffTargets: [],
         assignments: new Map(),
@@ -1417,6 +1420,7 @@ export class CeteRuntime {
         }
       }
       return {
+        changes: output.changes,
         text: output.text || '(empty reply)',
         ...(output.reasoning?.trim() ? { reasoning: output.reasoning.trim() } : {}),
         ...(output.steps && output.steps.length > 0 ? { steps: output.steps } : {}),

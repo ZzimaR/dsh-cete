@@ -166,11 +166,11 @@ test('package manifest & cordis.patch.yml match DSH bundle/client contract', () 
   assert.ok(Config, 'Schemastery Config schema must be exported')
 })
 
-test('CeteStore seeds starter entries, redacts secrets, and manages history & attachments', t => {
+test('CeteStore starts with the butler, redacts secrets, and manages history & attachments', t => {
   const dir = testTempDir(t, 'dsh-cete-test-')
   const store = new CeteStore(dir)
   const initial = store.listPublicBots()
-  assert.ok(initial.length >= 2, 'should seed starter bots and room')
+  assert.deepEqual(initial.map(bot => bot.id), ['bot-assistant'])
 
   const created = store.saveBot({
     name: 'SQL Expert',
@@ -379,7 +379,7 @@ test('all 8 cete_* tools execute cleanly and produce structured outputs & presen
 
   const status = await byName.get('cete_status').execute({}, { signal: new AbortController().signal })
   assert.equal(status.ok, true)
-  assert.ok(status.botsCount >= 2)
+  assert.equal(status.botsCount, 1)
 
   const created = await byName.get('cete_bot_manage').execute({
     action: 'create',
@@ -476,11 +476,11 @@ test('Connection Fetch routes serve JSON, SSE streaming, and safe SVG attachment
   assert.match(fileRes.headers.get('content-disposition') || '', /attachment/)
 
   // SSE send stream
-  const bots = store.listBots().filter(b => b.kind === 'bot')
+  const chat = store.openStarter('bot-architect')
   const sendRes = await byPath.get('/api/cete/send').fetch(new Request('http://127.0.0.1/api/cete/send', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ botId: bots[0].id, text: 'hello sse', stream: true }),
+    body: JSON.stringify({ botId: chat.id, text: 'hello sse', stream: true }),
   }))
   assert.equal(sendRes.status, 200)
   assert.match(sendRes.headers.get('content-type') || '', /text\/event-stream/)

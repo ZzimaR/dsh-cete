@@ -44,6 +44,9 @@ importers:
       '@types/react':
         specifier: ^19.1.0
         version: 19.3.3
+      diff:
+        specifier: 8.0.4
+        version: 8.0.4
       highlight.js:
         specifier: ^11.11.2
         version: 11.11.2

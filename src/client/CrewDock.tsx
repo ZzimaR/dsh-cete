@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
+import { starters, type StarterId } from '../shared/starters.ts'
 import { ROLE_TEMPLATES } from '../shared/roles.ts'
-import type { TeamDraft } from '../shared/types.ts'
+import type { PublicBotRecord, TeamDraft } from '../shared/types.ts'
 import { BotAvatar, getPreset } from './avatars.tsx'
 import { Icon } from './icons.tsx'
 import { ROOM_MODE_META } from './workbench/display.tsx'
@@ -40,6 +41,8 @@ function roleIndex(id: RoleId) {
 }
 
 type Props = {
+  bots: PublicBotRecord[]
+  openStarter: (id: StarterId) => void
   single: boolean
   disabled: boolean
   category: Specialty
@@ -49,7 +52,7 @@ type Props = {
   preview: (draft: TeamDraft) => void
 }
 
-export function CrewDock({ single, disabled, category, select, query, clear, preview }: Props) {
+export function CrewDock({ bots, openStarter, single, disabled, category, select, query, clear, preview }: Props) {
   const list = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => { list.current?.scrollTo(0, 0) }, [category, query, single])
   const words = query.trim().toLowerCase().split(/\s+/)
@@ -59,6 +62,19 @@ export function CrewDock({ single, disabled, category, select, query, clear, pre
     const text = [label, ...values].flatMap(value => [value, t(value)]).join(' ').toLowerCase()
     return words.every(word => text.includes(word))
   }
+  const presets = starters.filter(item => single === !('members' in item) &&
+    matches(item.category, [item.name, item.description, item.label])).map(item => {
+    const existing = bots.find(b => b.id === item.id)
+    const name = existing?.name ?? item.name
+    return <button key={item.id} type="button" data-starter={item.id} disabled={disabled}
+      onClick={() => openStarter(item.id)}>
+      <BotAvatar seed={item.id} preset={existing?.avatarPreset ?? item.avatar} color={existing?.avatarColor ?? getPreset(item.avatar)?.color ?? '#545352'} letter={name[0]!} size={40} />
+      <span className="cete_dock_copy"><strong>{name === item.name ? t(item.name) : name} · {t(item.label)}</strong>
+        <span>{t(item.description)}</span></span>
+      <small>{existing ? t('打开会话') : t('添加并打开')}</small>
+      <Icon name="chevronRight" size={15} />
+    </button>
+  })
   const roles = category === 'all' && !query.trim() ? overview : ROLE_TEMPLATES
   const results = single ? roles.filter(item =>
     matches(specialties[item.id].category, roleIndex(item.id))).map(item => {
@@ -97,8 +113,8 @@ export function CrewDock({ single, disabled, category, select, query, clear, pre
       </select>
     </div>
     <div className="cete_dock_list" ref={list}>
-      <div className="cete_wizard_cards">{results}</div>
-      {results.length === 0 && <div className="cete_dock_empty" role="status">
+      <div className="cete_wizard_cards">{presets}{results}</div>
+      {!presets.length && results.length === 0 && <div className="cete_dock_empty" role="status">
         <Icon name="search" size={23} />
         {single ? t('没有符合条件的助手') : t('没有符合条件的团队')}
         <button type="button" className="cete_btn" onClick={clear}>{t('清除筛选')}</button>

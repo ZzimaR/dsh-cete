@@ -160,6 +160,10 @@ export const conversationStyles = `
   gap: 10px;
 }
 .cete_hero > .cete_av { margin-bottom: 6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08), inset 0 -4px 0 rgba(0,0,0,0.16), 0 10px 30px -12px var(--cete-av-bg, #334155); }
+.cete_hero .cete_welcome_actions + .cete_text_action { align-self: center; margin: 2px auto 0; }
+.cete_start_path { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; width: min(420px, 100%); }
+.cete_start_path label { width: 100%; text-align: left; font-size: 13px; }
+.cete_start_path input { margin-top: 8px; width: 100%; }
 .cete_hero_title { font-size: clamp(21px, 4cqi, 26px); font-weight: 680; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .cete_hero .cete_starters { width: 100%; gap: 12px; margin-top: 18px; }
 .cete_hero .cete_starter { border-radius: 16px; padding: 14px; }

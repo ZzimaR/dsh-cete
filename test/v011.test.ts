@@ -15,6 +15,7 @@ function fixture(t: TestContext) {
 
 test('history search covers older pages and clear and stays scoped to the requested conversation', t => {
   const { store } = fixture(t)
+  store.openStarter('bot-scribe')
   const [first, second] = store.listBots()
   assert.ok(first && second)
   store.appendMessage(first.id, { text: 'The answer is TIDE-47', role: 'user', status: 'done' })
@@ -167,7 +168,7 @@ test('scheduled team run reports partial success with failed speaker', async t =
   const { store } = fixture(t)
   const runtime = new CeteRuntime({ get() { return undefined } } as never, store)
   afterTest(t, () => runtime.dispose())
-  const room = store.listBots().find(bot => bot.kind === 'room')!
+  const room = store.openStarter('room-council')
   t.mock.method(runtime, 'ask', async () => ({ replies: [
     { status: 'done', senderName: 'Orca' },
     { status: 'error', senderName: 'Moby', error: 'review failed' },

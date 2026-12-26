@@ -56,7 +56,6 @@ export function ConversationSidebar({
   const [inbox, setInbox] = useState(false)
   const [unreadOnly, setUnreadOnly] = useState(false)
   const [status, setStatus] = useState<SessionFilter>('active')
-  const recent = sessionList(sessions.sorted, selectedId, sessions.key, sessions.pins, status, prefs, titleFor)
   useLayoutEffect(() => {
     if (sessions.key.startsWith('draft:')) { setInbox(false); setStatus('active') }
   }, [sessions.key])
@@ -83,9 +82,12 @@ export function ConversationSidebar({
   const soloBots = bots.filter(b => b.kind === 'bot')
   const allRooms = bots.filter(b => b.kind === 'room')
   const groupFor = (room: PublicBotRecord) => channelGroupName(groups, room.id)
-  const projects = [...new Set(allRooms.map(room => room.cwd ?? ''))]
+  const projectOf = (row: WorkSession) => row.project?.cwd ?? bots.find(b => b.id === row.targetId)?.cwd ?? ''
+  const projects = [...new Set([...bots.map(bot => bot.cwd ?? ''), ...sessions.sorted.map(projectOf)])]
   const filter = sidebarLayout === 'project' && projects.includes(project) ? project : '*'
-  const rooms = allRooms.filter(room => filter === '*' || filter === (room.cwd ?? ''))
+  const visible = filter === '*' ? sessions.sorted : sessions.sorted.filter(row => projectOf(row) === filter)
+  const recent = sessionList(visible, selectedId, sessions.key, sessions.pins, status, prefs, titleFor)
+  const rooms = allRooms.filter(room => filter === '*' || filter === (room.cwd ?? '') || visible.some(row => row.targetId === room.id))
 
   const channels = new Map<string, PublicBotRecord[]>()
   for (const room of rooms) {
@@ -93,6 +95,8 @@ export function ConversationSidebar({
     channels.set(group, [...(channels.get(group) ?? []), room])
   }
   const selected = bots.find(bot => bot.id === selectedId)
+  const minimal = bots.length === 1 && selected?.id === 'bot-assistant' &&
+    !sessions.error && !unreadInboxCount && !sessions.sorted.some(row => row.messageCount || !row.legacy)
   const rail = sidebarLayout === 'rail'
   const selectedGroup = selected?.kind === 'room' ? groupFor(selected) : undefined
   const toggle = (key: string) => setCollapsed(prev => ({ ...prev, [key]: !prev[key] }))
@@ -193,7 +197,7 @@ export function ConversationSidebar({
       {children}
 
       <div ref={roster} className="cete_sidebar_scroll">
-        {selected && <div className="cete_sessions_recent">
+        {selected && !minimal && <div className="cete_sessions_recent">
           <div className="cete_recent_bar">
             <button type="button" className="cete_recent_head" aria-expanded={!collapsed.recent} onClick={() => toggle('recent')}>
               <Icon name={collapsed.recent ? 'chevronRight' : 'chevronDown'} size={12} />
@@ -217,9 +221,9 @@ export function ConversationSidebar({
             <button type="button" className="cete_text_action" onClick={() => setStatus('active')}>{t("无匹配会话，清除筛选")}</button>}
           {!collapsed.recent && !inbox && recent.map(row => (
             <button type="button" key={row.id} className="cete_session_row" aria-current={row.id === sessions.key}
-              title={titleFor(row)} onClick={() => openSession(row)}>
+              title={[titleFor(row), row.project?.cwd].filter(Boolean).join('\n')} onClick={() => openSession(row)}>
               <Icon name={row.archivedAtMs !== undefined ? 'archive' : sessions.pins.has(row.id) ? 'pin' : row.draft ? 'edit' : 'dshQueue'} size={14} />
-              <span>{titleFor(row)}{prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}</span>
+              <span>{titleFor(row)}{row.project && <em>{row.project.cwd || t("托管工作区")}</em>}{prefs.sessionPreview && row.lastPreview && <em>{displayTaskMessage(row.lastPreview)}</em>}</span>
               {isSessionUnread(row) && <i className="cete_unread" role="img" aria-label={t("未读消息")} />}
               <small>{row.draft ? t("草稿") : relativeTime(row.lastAtMs)}</small>
             </button>
@@ -242,8 +246,8 @@ export function ConversationSidebar({
             </button>)}
           </nav>}
           <div className="cete_channel_sections">
-            {(!rail || selectedGroup || !soloBots.length) && renderSection('rooms', t("群组与频道"), rooms, 'room')}
-            {(!rail || !selectedGroup) && renderSection('bots', t("私聊"), soloBots, 'bot')}
+            {!minimal && (!rail || selectedGroup || !soloBots.length) && renderSection('rooms', t("群组与频道"), rooms, 'room')}
+            {(!rail || !selectedGroup) && renderSection('bots', minimal ? t("我的助手") : t("私聊"), soloBots, 'bot')}
           </div>
         </div>
       </div>

@@ -1,14 +1,15 @@
-import type { CreateSessionInput, HistoryTarget, SessionListItem, SessionRecord } from '../shared/sessions/catalog.ts'
-import { openCatalog, openHistory, removeHistory, sessionDirectory } from './session-files.ts'
+import type { SessionAccess, SessionProject, CreateSessionInput, HistoryTarget, SessionListItem, SessionRecord } from '../shared/sessions/catalog.ts'
+import { openCatalog, openHistory, rejectLinks, removeHistory, sessionDirectory } from './session-files.ts'
 import type { HistoryPageOptions, MessageInput, SessionHistory } from '../shared/sessions/history.ts'
-import { isPreviewName } from '../shared/workspacePreview.ts'
+import { starters } from '../shared/starters.ts'
+import { imageName, isPreviewName } from '../shared/workspacePreview.ts'
 import { inspectPhysicalDirectory } from './workspace-paths.ts'
 import { atomicWriteJson, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type {
   AttachmentRecord,
   BotKind,
@@ -416,91 +417,14 @@ function migrateButlerBrand(bots: BotRecord[]): boolean {
   return changed
 }
 
-function createStarterBots(now: number): BotRecord[] {
-  const assistantId = 'bot-assistant'
-  const reviewerId = 'bot-architect'
-  const researcherId = 'bot-researcher'
-  const scribeId = 'bot-scribe'
-  return [
-    {
-      id: assistantId,
-      name: BUTLER_NAME,
-      kind: 'bot',
-      mode: 'agent',
-      canManageBots: true,
-      description: BUTLER_DESCRIPTION,
-      systemPrompt: BUTLER_SYSTEM_PROMPT,
-      avatarColor: '#4d6bfe',
-      avatarEmoji: '助',
-      avatarPreset: 'orca',
-      modelConfig: { source: 'dsh' },
-      memberIds: [],
-      createdAtMs: now,
-      updatedAtMs: now - 500,
-    },
-    {
-      id: reviewerId,
-      name: 'Moby',
-      kind: 'bot',
-      mode: 'chat',
-      description: '抹香鲸 · 深潜代码评审与架构权衡',
-      systemPrompt: '你是 Moby，一头擅长深潜的抹香鲸，也是严谨的软件架构评审官。请直接指出设计缺陷、边界条件、性能隐患与可维护性风险，并给出简洁可落地的改进建议。',
-      avatarColor: '#3b5bdb',
-      avatarEmoji: 'M',
-      avatarPreset: 'sperm-whale',
-      modelConfig: { source: 'dsh' },
-      memberIds: [],
-      createdAtMs: now,
-      updatedAtMs: now,
-    },
-    {
-      id: researcherId,
-      name: 'Orca',
-      kind: 'bot',
-      mode: 'agent',
-      description: '虎鲸 · 能调用 DSH 工具的执行助手',
-      systemPrompt: '你是 Orca，一头行动迅速的虎鲸，运行在 DeepSeek Harness 中的独立执行助手。请先理清目标，必要时使用可用工具查证事实，最后输出清晰、有据可查的结论。',
-      avatarColor: '#0891b2',
-      avatarEmoji: 'O',
-      avatarPreset: 'orca',
-      modelConfig: { source: 'dsh' },
-      memberIds: [],
-      createdAtMs: now,
-      updatedAtMs: now - 1000,
-    },
-    {
-      id: scribeId,
-      name: 'Lumi',
-      kind: 'bot',
-      mode: 'chat',
-      description: '白鲸 · 文案润色与总结',
-      systemPrompt: '你是 Lumi，一头温柔的白鲸，擅长把复杂内容整理成清晰、简洁、友好的文字。回答时先给结论，再给要点。',
-      avatarColor: '#0ea5e9',
-      avatarEmoji: 'L',
-      avatarPreset: 'beluga',
-      modelConfig: { source: 'dsh' },
-      memberIds: [],
-      createdAtMs: now,
-      updatedAtMs: now - 1500,
-    },
-    {
-      id: 'room-council',
-      name: '鲸群议会',
-      kind: 'room',
-      mode: 'chat',
-      description: '多角色协作讨论室 · 支持 @接力互聊、圆桌讨论与私信分工',
-      systemPrompt: '',
-      avatarColor: '#7c3aed',
-      avatarEmoji: 'P',
-      avatarPreset: 'pod',
-      modelConfig: { source: 'dsh' },
-      memberIds: [reviewerId, researcherId, scribeId],
-      roomMode: 'relay',
-      maxTurns: 8,
-      createdAtMs: now,
-      updatedAtMs: now - 2000,
-    },
-  ]
+function createButler(now: number, desktop: boolean): BotRecord {
+  return {
+    id: 'bot-assistant', name: BUTLER_NAME, kind: 'bot', mode: 'agent', canManageBots: true,
+    description: BUTLER_DESCRIPTION,
+    systemPrompt: desktop ? BUTLER_SYSTEM_PROMPT.replaceAll('DeepSeek Harness', 'Cete Desktop') : BUTLER_SYSTEM_PROMPT,
+    avatarColor: '#4d6bfe', avatarEmoji: '助', avatarPreset: 'orca',
+    modelConfig: { source: 'dsh' }, memberIds: [], createdAtMs: now, updatedAtMs: now,
+  }
 }
 
 export interface SaveSkillInput {
@@ -568,8 +492,12 @@ export class CeteStore {
   private readonly attachmentsDir: string
   private readonly attachmentsIndexFile: string
   private readonly workspacesDir: string
+  readonly physicalDataDir: string
 
-  constructor(dataDir: string, options?: { seedDefaults?: boolean; prepareStarters?: (bots: BotRecord[]) => BotRecord[] }) {
+  private readonly desktop: boolean
+
+  constructor(dataDir: string, options?: { seedDefaults?: boolean; desktop?: boolean }) {
+    this.desktop = options?.desktop === true
     this.dir = resolve(dataDir)
     this.botsFile = join(this.dir, 'bots.json')
     this.skillsFile = join(this.dir, 'skills.json')
@@ -579,13 +507,13 @@ export class CeteStore {
     this.workspacesDir = join(this.dir, 'workspaces')
     mkdirSync(this.historyDir, { recursive: true })
     mkdirSync(this.attachmentsDir, { recursive: true })
+    this.physicalDataDir = realpathSync.native(this.dir)
 
     withStoreLock(this.dir, () => {
       const seedStateFile = join(this.dir, 'seed-state.json')
       if (options?.seedDefaults !== false) {
         if (!existsSync(this.botsFile)) {
-          const starters = createStarterBots(Date.now())
-          atomicWriteJson(this.botsFile, options?.prepareStarters?.(starters) ?? starters)
+          atomicWriteJson(this.botsFile, [createButler(Date.now(), this.desktop)])
           atomicWriteJson(seedStateFile, { assistantSeeded: true })
         } else {
           const bots = readJsonFile<BotRecord[]>(this.botsFile, [])
@@ -594,7 +522,7 @@ export class CeteStore {
           if (!seedState.assistantSeeded) {
             const hasAssistant = bots.some(b => b.id === 'bot-assistant' || b.canManageBots)
             if (!hasAssistant) {
-              const assistant = createStarterBots(Date.now())[0]!
+              const assistant = createButler(Date.now(), this.desktop)
               assistant.updatedAtMs = Date.now()
               bots.unshift(assistant)
               rosterChanged = true
@@ -624,6 +552,14 @@ export class CeteStore {
     return workspaceDir
   }
 
+  // macOS can expose the data directory through /var -> /private/var. Resolve
+  // that trusted prefix once, without following any link inside a workspace.
+  physicalWorkspacePath(path: string): string {
+    const rel = relative(this.workspacesDir, path)
+    return isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep)
+      ? path : join(this.physicalDataDir, 'workspaces', rel)
+  }
+
   private readWorkspaceDirEntries(workspaceDir: string, isPrimary: boolean, previewOnly = false): {
     exists: boolean
     status: WorkspaceDirStatus
@@ -648,7 +584,7 @@ export class CeteStore {
         if (kind === 'file') {
           try {
             const stat = statSync(join(workspaceDir, dirent.name))
-            if (previewOnly && (stat.nlink !== 1 || !stat.size || stat.size > 256 * 1024)) continue
+            if (previewOnly && (stat.nlink !== 1 || !stat.size || stat.size > (imageName.test(dirent.name) ? 4 * 1024 * 1024 : 256 * 1024))) continue
             size = stat.size
           } catch {
             if (previewOnly) continue
@@ -666,12 +602,13 @@ export class CeteStore {
     return { exists: true, status: 'ok', files: entries.slice(0, previewOnly ? 256 : 60) }
   }
 
-  listWorkspaceFiles(botId: string, previewOnly = false): WorkspaceFilesSnapshot {
-    const bot = this.requireBot(botId)
+  listWorkspaceFiles(botId: string, previewOnly = false, sessionId?: string): WorkspaceFilesSnapshot {
+    const owner = this.requireBot(botId)
+    const bot = this.getSession(owner.id, sessionId).project ?? owner
     const customCwd = normalizeAndValidateCwd(bot.cwd)
     const isCustomCwd = Boolean(customCwd)
-    const workspaceDir = customCwd ?? join(this.workspacesDir, bot.kind === 'room' ? 'rooms' : 'bots', bot.id.replace(/[^A-Za-z0-9._-]/g, '_'))
-    const primary = this.readWorkspaceDirEntries(workspaceDir, true, previewOnly)
+    const workspaceDir = customCwd ?? join(this.workspacesDir, owner.kind === 'room' ? 'rooms' : 'bots', owner.id.replace(/[^A-Za-z0-9._-]/g, '_'))
+    const primary = this.readWorkspaceDirEntries(customCwd ?? this.physicalWorkspacePath(workspaceDir), bot === owner && isCustomCwd, previewOnly)
     // Chat links only need eligible files in the primary workspace, independent of the drawer limit.
     if (previewOnly) return { workspaceDir, isCustomCwd, ...primary }
     const extraCwds = normalizeExtraCwds(bot.extraCwds, workspaceDir)
@@ -910,6 +847,43 @@ export class CeteStore {
       const saved = this.applyBotInput(bots, input)
       atomicWriteJson(this.botsFile, bots)
       return saved
+    })
+  }
+
+  // A team and all missing members become visible in one roster write. An
+  // existing starter may have been renamed or customized and is never reset.
+  openStarter(id: string): BotRecord {
+    const template = starters.find(item => item.id === id)
+    if (!template) throw new CeteError('Unknown starter.', 'CETE_INVALID_ARGS')
+    return withStoreLock(this.dir, () => {
+      const bots = this.listBots()
+      const current = bots.find(bot => bot.id === id)
+      if (current) return current
+      const now = Date.now()
+      const add = (item: typeof starters[number], memberIds: string[]): BotRecord => {
+        let name: string = item.name
+        for (let n = 2; bots.some(bot => bot.name.toLowerCase() === name.toLowerCase()); n++) name = item.name + ' ' + n
+        const bot: BotRecord = {
+          id: item.id, name, description: item.description, avatarPreset: item.avatar,
+          modelConfig: { source: 'dsh' }, memberIds, createdAtMs: now, updatedAtMs: now,
+          ...('members' in item ? {
+            kind: 'room' as const, mode: 'chat' as const, roomMode: 'relay' as const, maxTurns: 8,
+            systemPrompt: '', avatarColor: '#7c3aed', avatarEmoji: 'P',
+          } : {
+            kind: 'bot' as const, mode: item.mode, avatarColor: item.color, avatarEmoji: item.name[0]!,
+            systemPrompt: this.desktop ? item.prompt.replaceAll('DeepSeek Harness', 'Cete Desktop') : item.prompt,
+          }),
+        }
+        bots.unshift(bot)
+        return bot
+      }
+      const members = 'members' in template ? template.members.map(key => {
+        const existing = bots.find(bot => bot.id === key)
+        return existing?.id ?? add(starters.find(item => item.id === key)!, []).id
+      }) : []
+      const created = add(template, members)
+      atomicWriteJson(this.botsFile, bots)
+      return created
     })
   }
 
@@ -1269,8 +1243,75 @@ export class CeteStore {
     return session.legacy ? undefined : session.id
   }
 
+  recentProjects(change?: { cwd: string; remove?: boolean }) {
+    const path = join(this.dir, 'recent-projects.json')
+    rejectLinks([path])
+    const read = () => readJsonFile<string[]>(path, [])
+    if (!change) return read()
+    return withStoreLock(this.dir, () => {
+      const cwd = normalizeAndValidateCwd(change.cwd)
+      if (!cwd) throw new CeteError('Missing directory.', 'CETE_INVALID_ARGS')
+      const paths = read().filter(item => relative(item, cwd) !== '')
+      if (!change.remove) paths.unshift(cwd)
+      atomicWriteJson(path, paths.slice(0, 24))
+      return paths.slice(0, 24)
+    })
+  }
+
+  private checkedProject(value: SessionProject): SessionProject {
+    if (typeof value?.cwd !== 'string') throw new CeteError('Invalid project.', 'CETE_INVALID_ARGS')
+    const cwd = normalizeAndValidateCwd(value.cwd) ?? ''
+    const extraCwds = normalizeExtraCwds(value.extraCwds, cwd)
+    const checked = (path: string) => {
+      const result = inspectPhysicalDirectory(path)
+      const rel = relative(this.physicalDataDir, path)
+      if (!result.ok || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep))) {
+        throw new CeteError('请选择真实存在且位于 Cete 数据目录外的文件夹。', 'CETE_INVALID_ARGS')
+      }
+      return result.physical
+    }
+    return { cwd: cwd ? checked(cwd) : '', extraCwds: extraCwds.map(checked) }
+  }
+
+  private checkPermission(permission: SessionAccess['permission']) {
+    if (permission !== undefined && !['read-only', 'workspace-write', 'auto', 'danger-full-access'].includes(permission)) {
+      throw new CeteError('Unknown permission preset.', 'CETE_INVALID_ARGS')
+    }
+    return permission
+  }
+
+  configureSession(targetId: string, id: string, access: SessionAccess) {
+    return this.withIdleConversation(targetId, () => {
+      this.resolveSessionId(targetId, id, true)
+      const previous = this.getSession(targetId, id)
+      const project = access.project && this.checkedProject(access.project)
+      if (project && (!previous.project || previous.project.cwd !== project.cwd)) {
+        throw new CeteError('Open a new session to change project.', 'CETE_INVALID_ARGS')
+      }
+      return this.catalog(targetId).configure(id, this.checkPermission(access.permission), project?.extraCwds)
+    })
+  }
+
+  projectNotes(targetId: string, id: string, update?: { notes: string; expected: string }) {
+    const row = this.getSession(targetId, id)
+    if (!row.project || row.contextMode === 'clean') return ''
+    const key = createHash('sha256').update(row.project.cwd).digest('hex')
+    const path = join(sessionDirectory(this.dir, targetId), 'notes-' + key + '.json')
+    rejectLinks([path])
+    const read = () => readJsonFile<string>(path, '')
+    if (!update) return read()
+    return withStoreLock(this.dir, () => {
+      this.resolveSessionId(targetId, id, true)
+      if (read() !== update.expected) throw new CeteError('项目约定已更新，请重新打开。', 'CETE_MESSAGE_CONFLICT')
+      atomicWriteJson(path, update.notes)
+      return update.notes
+    })
+  }
+
   createSession(targetId: string, input: CreateSessionInput): SessionRecord {
-    return withStoreLock(this.dir, () => this.catalog(targetId).create(input))
+    const project = input.project === undefined ? undefined : this.checkedProject(input.project)
+    const permission = this.checkPermission(input.permission)
+    return withStoreLock(this.dir, () => this.catalog(targetId).create({ ...input, project, permission }))
   }
 
   branchSession(targetId: string, sessionId: string, messageId: string, input: Partial<CreateSessionInput>): SessionRecord {
@@ -1319,7 +1360,7 @@ export class CeteStore {
   private legacyHistory(botId: string): SessionHistory {
     let history = this.histories.get(botId)
     if (!history) {
-      history = openHistory(this.historyDir, botId)
+      history = openHistory(this.historyDir, botId, undefined, () => sessionDirectory(this.dir, botId))
       this.histories.set(botId, history)
     }
     return history

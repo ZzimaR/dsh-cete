@@ -83,6 +83,7 @@ export interface CollaborationContext {
   handoffTargets?: BotRecord[]
   assignments?: Map<string, string>
   privateConsultation?: boolean
+  publishChanges?: boolean
   taskReadIds?: string[]
   /** A prior delivery is not a fresh source for a disputed or time-sensitive fact. */
   freshEvidence?: boolean
@@ -98,6 +99,7 @@ export interface CollaborationContext {
 export interface TeammateResult extends RecallEvidence {
   text: string
   reasoning?: string
+  changes?: import('../../shared/types.ts').FileChange[]
   steps?: ToolStep[]
   contextTrace?: ContextTrace
   durationMs?: number
@@ -304,6 +306,7 @@ export class TaskExecutor {
       }
       // Preserve the worker's presentation for publication, never include it in the reviewer's prompt.
       const trace = task.postResultToConversation === false ? {} : {
+        changes: output.changes,
         reasoning: output.reasoning && redactSecrets(output.reasoning),
         steps: output.steps?.map(step => ({
           ...step, argsPreview: redactSecrets(step.argsPreview),
@@ -527,6 +530,7 @@ export class TaskExecutor {
       }
       const collabContext: CollaborationContext = {
         reviewOnly: task.inspectOnly,
+        publishChanges: postResultToConversation,
         privateConsultation: task.verifierId === ROOM_REVIEW,
         ...(room ? { room } : {}),
         conversationId: task.conversationId,
@@ -551,7 +555,7 @@ export class TaskExecutor {
       }
       let acceptance = task.acceptance
       // Bind both manual and inferred checks before any worker or reviewer turn.
-      const workspace = room && acceptance?.reviewer ? reviewWorkspace(this.store, owner, room) : undefined
+      const workspace = room && acceptance?.reviewer ? reviewWorkspace(this.store, owner, room, task.sessionId) : undefined
       if (workspace && acceptance?.workspace !== workspace) {
         unavailable('验收方案对应的工作区已变更，请恢复原目录或重新派发。')
         return
@@ -579,7 +583,7 @@ export class TaskExecutor {
         return
       }
       if (room && acceptance?.reviewer && !task.inspectOnly && owner.mode === 'agent' && owner.modelConfig.source !== 'custom') {
-        if (!task.reviewPhase && !acceptance.plan && !acceptance.checks && (room.cwd || this.store.listWorkspaceFiles(room.id).files.length)) {
+        if (!task.reviewPhase && !acceptance.plan && !acceptance.checks && ((this.store.getSession(room.id, task.sessionId).project ?? room).cwd || this.store.listWorkspaceFiles(room.id, false, task.sessionId).files.length)) {
           if (!this.tasks.queueReview(task.id, runner, guidance)) {
             this.pauseForVerification(task, liveState, '核对范围已变化，请恢复以重新制定方案。')
           }
@@ -715,6 +719,7 @@ export class TaskExecutor {
         for (const [k, v] of followOut.assignments ?? []) mergedAssignments.set(k, v)
         dmOut = {
           ...followOut,
+          changes: [...dmOut.changes ?? [], ...followOut.changes ?? []],
           decisionRefs: [...dmOut.decisionRefs ?? [], ...followOut.decisionRefs ?? []],
           ...(mergedSteps.length > 0 ? { steps: mergedSteps } : {}),
           ...(mergedHandoffs.length > 0 ? { handoffTargets: mergedHandoffs, assignments: mergedAssignments } : {}),
@@ -749,6 +754,7 @@ export class TaskExecutor {
             text: `**[后台任务已完成 · ${task.id}]**\n\n${receipt}${dmOut.text.length > 4000
               ? clip(dmOut.text, 1200) + '\n\n完整结果可在任务中心或收件箱查看。'
               : dmOut.text}`,
+            changes: dmOut.changes,
             ...(dmOut.reasoning ? { reasoning: dmOut.reasoning } : {}),
             ...(dmOut.steps && dmOut.steps.length > 0 ? { steps: dmOut.steps } : {}),
             durationMs: dmOut.durationMs ?? (Date.now() - startedAtMs),
