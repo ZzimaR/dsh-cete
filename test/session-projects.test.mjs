@@ -82,6 +82,27 @@ test('Project notes, cwd, history, preview, clean sessions and branches use the 
   assert.ok(existsSync(join(a, 'src/demo.ts')))
 })
 
+test('An aliased data parent preserves managed file listing and exact versions without allowing workspace links', async t => {
+  const temp = realpathSync.native(testTempDir(t, 'cete-alias-'))
+  const alias = join(temp, 'alias')
+  const root = join(temp, 'root')
+  mkdirSync(root)
+  symlinkSync(root, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  const { store, runtime } = deliveryHost(join(alias, 'data'), async ({ cwd, tool }) => {
+    await tool('write', { file_path: 'notes.md', content: 'updated' }, async () => writeFileSync(join(cwd, 'notes.md'), 'updated'))
+    return 'saved'
+  })
+  trackDisposable(t, runtime)
+  const bot = store.saveBot({ name: 'Writer', mode: 'agent' })
+  await runtime.ask({ botIdOrName: bot.id, text: 'Update notes' })
+  assert.equal(store.getMessages(bot.id).at(-1).changes[0].file, 'notes.md')
+  const snapshot = store.listWorkspaceFiles(bot.id)
+  assert.equal(snapshot.files[0].name, 'notes.md')
+  renameSync(snapshot.workspaceDir, snapshot.workspaceDir + '-old')
+  symlinkSync(snapshot.workspaceDir + '-old', snapshot.workspaceDir, process.platform === 'win32' ? 'junction' : 'dir')
+  assert.equal(store.listWorkspaceFiles(bot.id).status, 'symlink')
+})
+
 test('A replaced project root cannot expose a linked folder in the file drawer or preview', async t => {
   const { a, b, bot, sid, store, request } = fixture(t, () => 'ok')
   writeFileSync(join(b, 'hidden.md'), 'private')

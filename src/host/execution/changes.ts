@@ -34,9 +34,10 @@ function lockKey(path: string) {
 }
 
 export function outsideData(store: CeteStore, path: string, desktop: boolean) {
-  const root = desktop ? dirname(store.dataDir) : store.dataDir
-  const rel = relative(root, path)
-  return isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep)
+  return [store.dataDir, store.physicalDataDir].every(dir => {
+    const rel = relative(desktop ? dirname(dir) : dir, path)
+    return isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep)
+  })
 }
 
 function checkedLocation(store: CeteStore, session: SessionRecord, root: string, file: string, desktop: boolean) {
@@ -99,11 +100,11 @@ export class ChangeJournal {
   constructor(store: CeteStore, session: SessionRecord, root: string, actor: string, desktop: boolean) {
     this.store = store
     this.session = session
-    this.root = root
+    this.root = store.physicalWorkspacePath(root)
     this.actor = actor
     this.desktop = desktop
   }
-  lock = lockKey
+  lock = (path: string) => lockKey(this.store.physicalWorkspacePath(path))
 
   begin(destinations: string[], name: string, args: unknown) {
     const input = args as { content?: unknown; old_string?: unknown; new_string?: unknown }
@@ -111,7 +112,7 @@ export class ChangeJournal {
     const entries = new Map<string, Snapshot>()
     for (const path of destinations) {
       if (entries.size + this.versions.size >= 64 || this.bytes >= 4 * 1024 * 1024) break
-      const file = relative(root, path).split(sep).join('/')
+      const file = relative(root, store.physicalWorkspacePath(path)).split(sep).join('/')
       if (this.skipped.has(file) || !checkedLocation(store, session, root, file, desktop)) continue
       const before = snapshot(root, file)
       if (before) entries.set(file, before)
@@ -185,7 +186,7 @@ export function inspectChange(store: CeteStore, target: string, sid: string | un
   const receipt = msg?.changes?.find(c => c.id === id)
   if (!receipt || msg?.id !== message || msg.role !== 'bot') conflict()
   const v = readJsonFile<Version | null>(storage(store, target, id), null)
-  const root = store.listWorkspaceFiles(target, false, sid).workspaceDir
+  const root = store.physicalWorkspacePath(store.listWorkspaceFiles(target, false, sid).workspaceDir)
   if (!v || v.session !== session.id || msg.senderId !== v.actor || v.file !== receipt.file ||
     relative(root, v.root) || !checkedLocation(store, session, root, v.file, desktop)) conflict()
   const actor = store.requireBot(v.actor)

@@ -6,7 +6,7 @@ import { inspectPhysicalDirectory } from './workspace-paths.ts'
 import { atomicWriteJson, readJsonFile, tryClaimConversation, withStoreLock } from './persistence.ts'
 import { customModelEndpoint } from './custom-model.ts'
 import { createHash, randomUUID } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type {
@@ -568,6 +568,7 @@ export class CeteStore {
   private readonly attachmentsDir: string
   private readonly attachmentsIndexFile: string
   private readonly workspacesDir: string
+  readonly physicalDataDir: string
 
   constructor(dataDir: string, options?: { seedDefaults?: boolean; prepareStarters?: (bots: BotRecord[]) => BotRecord[] }) {
     this.dir = resolve(dataDir)
@@ -579,6 +580,7 @@ export class CeteStore {
     this.workspacesDir = join(this.dir, 'workspaces')
     mkdirSync(this.historyDir, { recursive: true })
     mkdirSync(this.attachmentsDir, { recursive: true })
+    this.physicalDataDir = realpathSync.native(this.dir)
 
     withStoreLock(this.dir, () => {
       const seedStateFile = join(this.dir, 'seed-state.json')
@@ -622,6 +624,14 @@ export class CeteStore {
     const workspaceDir = join(this.workspacesDir, kind === 'room' ? 'rooms' : 'bots', safeId)
     mkdirSync(workspaceDir, { recursive: true })
     return workspaceDir
+  }
+
+  // macOS can expose the data directory through /var -> /private/var. Resolve
+  // that trusted prefix once, without following any link inside a workspace.
+  physicalWorkspacePath(path: string): string {
+    const rel = relative(this.workspacesDir, path)
+    return isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep)
+      ? path : join(this.physicalDataDir, 'workspaces', rel)
   }
 
   private readWorkspaceDirEntries(workspaceDir: string, isPrimary: boolean, previewOnly = false): {
@@ -672,7 +682,7 @@ export class CeteStore {
     const customCwd = normalizeAndValidateCwd(bot.cwd)
     const isCustomCwd = Boolean(customCwd)
     const workspaceDir = customCwd ?? join(this.workspacesDir, owner.kind === 'room' ? 'rooms' : 'bots', owner.id.replace(/[^A-Za-z0-9._-]/g, '_'))
-    const primary = this.readWorkspaceDirEntries(workspaceDir, bot === owner && isCustomCwd, previewOnly)
+    const primary = this.readWorkspaceDirEntries(customCwd ?? this.physicalWorkspacePath(workspaceDir), bot === owner && isCustomCwd, previewOnly)
     // Chat links only need eligible files in the primary workspace, independent of the drawer limit.
     if (previewOnly) return { workspaceDir, isCustomCwd, ...primary }
     const extraCwds = normalizeExtraCwds(bot.extraCwds, workspaceDir)
@@ -1291,7 +1301,7 @@ export class CeteStore {
     const extraCwds = normalizeExtraCwds(value.extraCwds, cwd)
     const checked = (path: string) => {
       const result = inspectPhysicalDirectory(path)
-      const rel = relative(this.dir, path)
+      const rel = relative(this.physicalDataDir, path)
       if (!result.ok || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('..' + sep))) {
         throw new CeteError('请选择真实存在且位于 Cete 数据目录外的文件夹。', 'CETE_INVALID_ARGS')
       }

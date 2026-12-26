@@ -83,7 +83,7 @@ async function checkMentions(page, room, bots) {
   const code = 'export interface Limit {\n  size: number\n}\n'
   const doc = '# Queue\n\n**Tasks**\n\n<script>void 0</script>'
   await page.route('**/api/cete/workspace-preview?*', route => route.fulfill({
-    json: { text: new URL(route.request().url()).searchParams.get('file') === 'readme.md' ? doc : code },
+    json: { text: ({ 'readme.md': doc, 'dir/readme.md': '# Nested document' })[new URL(route.request().url()).searchParams.get('file')] ?? code },
   }))
   const extra = ['Types', '工程鱼'].map((name, i) => ({ ...worker, name, id: 'bot-example' + i }))
   const messages = [
@@ -104,7 +104,7 @@ async function checkMentions(page, room, bots) {
   const body = reply.locator('.cete_turn_body')
   await body.locator('strong').first().waitFor()
   await body.locator('.cete_md_ref').first().waitFor()
-  assert.deepEqual(await body.locator('.cete_md_ref').allTextContents(), [...files.map(f => f.name), 'index.d.ts'])
+  assert.deepEqual(await body.locator('.cete_md_ref').allTextContents(), [...files.map(f => f.name), 'index.d.ts', 'dir/readme.md'])
   await body.locator('.cete_md_ref').first().click()
   const preview = shell.locator('.cete_file_preview')
   assert.equal(await preview.locator('pre').textContent(), code)
@@ -118,6 +118,9 @@ async function checkMentions(page, room, bots) {
   assert.equal(await preview.locator('script').count(), 0)
   await preview.getByRole('button', { name: '源码' }).click()
   assert.equal(await preview.locator('pre').textContent(), doc)
+  await preview.getByRole('button', { name: '关闭预览' }).click()
+  await body.locator('.cete_md_ref').last().click()
+  await preview.getByRole('heading', { name: 'Nested document' }).waitFor()
   await preview.getByRole('button', { name: '关闭预览' }).click()
   await page.unroute('**/api/cete/workspace-files?*')
   await page.unroute('**/api/cete/workspace-preview?*')
