@@ -46,7 +46,7 @@ export const responsiveStyles = `
   .cete_scroll { padding: 8px 14px 20px; }
   .cete_composer_wrap { padding: 4px 12px 12px; }
   .cete_activity_bar { flex-direction: column; align-items: flex-start; }
-  .cete_settings_modal { width: calc(100vw - 16px); height: min(86vh, 640px); }
+  .cete_settings_modal { width: 100%; height: 100%; }
   .cete_cfg_shell { flex-direction: column; min-height: 0; }
   .cete_cfg_nav { width: 100%; flex-direction: row; align-items: center; border-right: none; border-bottom: 1px solid var(--cete-line); padding: 10px 12px; overflow-x: auto; }
   .cete_cfg_nav_title, .cete_cfg_nav_foot { display: none; }

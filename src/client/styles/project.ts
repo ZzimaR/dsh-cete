@@ -511,9 +511,11 @@ button.cete_proj_file_name:hover { color: var(--cete-accent); text-decoration: u
     right: 0;
     top: 0;
     bottom: 0;
+    width: min(390px, 100%);
     z-index: 30;
     box-shadow: -8px 0 24px rgba(0, 0, 0, 0.16);
   }
+  .cete_proj_drawer .cete_right_resize { display: none; }
 }
 @media (max-width: 767px) {
   .cete_proj_drawer :is(.cete_proj_btn,.cete_mini_btn,.cete_proj_dir_tab,.cete_perm_pill) { min-height: 34px; }

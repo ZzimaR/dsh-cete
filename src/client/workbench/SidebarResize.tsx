@@ -92,12 +92,17 @@ export function RightPanelResize() {
   const drag = useRef<{ id: number; x: number; start: number; previous: number } | null>(null)
   const [preferred, setPreferred] = useState(initialRightWidth)
   const [limit, setLimit] = useState(rightMax)
+  const [overlay, setOverlay] = useState(false)
   const width = Math.min(preferred, limit)
   useLayoutEffect(() => {
     const panel = grip.current?.parentElement
     const host = panel?.parentElement
     if (!panel || !host) return
-    const update = () => setLimit(Math.max(rightMin, Math.min(rightMax, host.clientWidth - 340)))
+    const update = () => {
+      const narrowOverlay = host.clientWidth <= 790
+      setOverlay(narrowOverlay)
+      setLimit(Math.max(rightMin, Math.min(rightMax, host.clientWidth - 340)))
+    }
     update()
     const observer = new ResizeObserver(update)
     observer.observe(host)
@@ -106,9 +111,13 @@ export function RightPanelResize() {
   useLayoutEffect(() => {
     const panel = grip.current?.parentElement
     if (!panel) return
+    if (overlay) {
+      panel.style.removeProperty('--cete-right-panel-w')
+      return
+    }
     panel.style.setProperty('--cete-right-panel-w', width + 'px')
     return () => { panel.style.removeProperty('--cete-right-panel-w') }
-  }, [width])
+  }, [width, overlay])
   const clamp = (value: number) => Math.max(rightMin, Math.min(limit, Math.round(value)))
   const commit = (value: number) => {
     const next = clamp(value)

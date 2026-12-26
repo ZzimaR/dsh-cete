@@ -339,7 +339,9 @@ try {
     return body && body.scrollWidth <= body.clientWidth + 1
   })
   await page.setViewportSize({ width: 1360, height: 850 })
-  await usage.getByLabel('关闭').click()
+  const closeUsage = usage.getByLabel('关闭')
+  if (await closeUsage.count()) await closeUsage.click()
+  else await shell.locator('.cete_settings_modal').getByRole('button', { name: '关闭设置' }).click()
 
   const select = name => shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) }).click()
   const input = shell.locator('.cete_composer_input')
