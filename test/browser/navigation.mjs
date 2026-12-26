@@ -6,7 +6,8 @@ export async function openUtility(shell, name) {
   const skills = name === '技能中心'
   await settings.getByRole('tab', { name: skills ? name : '工作台工具', exact: true }).click()
   await settings.getByRole('button', { name: skills ? '打开技能库' : name, exact: true }).click()
-  await settings.waitFor({ state: 'hidden' })
+  if (skills) await settings.waitFor({ state: 'hidden' })
+  else await settings.locator('.cete_cfg_inline_tool').waitFor()
 }
 
 export async function assertCentered(dialog) {

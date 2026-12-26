@@ -91,10 +91,33 @@ const TOOL_DISPLAY_NAMES: Record<string, string> = localize({
   cete_handoff: "移交发言",
   cete_delegate_async: "派发后台任务",
   cete_task_status: "查询任务状态",
+  list: "列目录",
+  read: "读取",
+  write: "新建文件",
+  edit: "修改文件",
+  grep: "检索",
+  git_diff: "查看变更",
+  apply_patch: "应用补丁",
 })
 
 function prettyToolName(name: string): string {
   return t(TOOL_DISPLAY_NAMES[name] ?? name.replace(/^mcp__/, '').replace(/__/g, ' · '))
+}
+
+function stepActionLabel(name: string, kind: Activity, running: boolean): string {
+  if (running && kind !== 'other') return activityLabels[kind][0]
+  if (Object.hasOwn(TOOL_DISPLAY_NAMES, name)) return t(TOOL_DISPLAY_NAMES[name]!)
+  return actionNames[kind] ?? prettyToolName(name)
+}
+
+function shortenPathArg(value: string, root?: string): string {
+  if (!root) return value
+  const normVal = value.replace(/\\/g, '/')
+  const normRoot = root.replace(/\\/g, '/').replace(/\/+$/, '')
+  if (normVal.toLowerCase().startsWith(normRoot.toLowerCase() + '/')) {
+    return normVal.slice(normRoot.length + 1)
+  }
+  return value
 }
 
 const ARG_SUMMARY_KEYS = ['command', 'file_path', 'path', 'pattern', 'query', 'url', 'prompt', 'description', 'name', 'id'] as const
@@ -355,9 +378,9 @@ export function ToolSteps({ steps, live, defaultExpanded = true, senderId, sende
                 {step.status === 'error' ? <Icon name="x" size={13} /> : <Icon name={activityIcon(step.name)} size={14} />}
               </span>
               <span className={running ? 'cete_step_name cete_shimmer' : 'cete_step_name'} title={step.name}>
-                {running && kind !== 'other' ? activityLabels[kind][0] : actionNames[kind] ?? prettyToolName(step.name)}
+                {stepActionLabel(step.name, kind, running)}
               </span>
-              <span className="cete_step_args" title={step.argsPreview}>{summarizeArgs(step.argsPreview)}</span>
+              <span className="cete_step_args" title={step.argsPreview}>{shortenPathArg(summarizeArgs(step.argsPreview), workspace?.root)}</span>
               <span className="cete_step_dur">{duration}</span>
               <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={13} />
             </button>

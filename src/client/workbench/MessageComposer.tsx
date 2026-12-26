@@ -231,7 +231,11 @@ export function MessageComposer({
     <div
       className="cete_composer"
       data-drag={dragging}
-      onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+      onDragOver={(e) => {
+        if (!Array.from(e.dataTransfer.types).includes('Files')) return
+        e.preventDefault()
+        setDragging(true)
+      }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => {
         e.preventDefault()
@@ -435,7 +439,7 @@ export function MessageComposer({
             {selectedBot.kind === 'room' && (
               <button type="button" className="cete_shortcut cete_quick_tool" title={t("点名")} aria-label={t("点名")}
                 onClick={() => { setToolsOpen(null); insertShortcut('@') }}>
-                <span aria-hidden="true">@</span>
+                <Icon name="atSign" size={15} />
               </button>
             )}
             {skills.length > 0 && (

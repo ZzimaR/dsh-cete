@@ -82,7 +82,8 @@ export const projectStyles = `
   flex: none;
 }
 .cete_proj_drawer {
-  width: min(390px, 100%);
+  position: relative;
+  width: min(var(--cete-right-panel-w, 390px), 100%);
   flex-shrink: 0;
   border-left: 1px solid var(--cete-line);
   background: var(--cete-surface);
@@ -118,7 +119,11 @@ export const projectStyles = `
   display: flex; align-items: center; gap: 6px; justify-content: center; flex: 1; padding: 10px 2px;
   font-size: 13px; margin-bottom: -1px; border-bottom: 2px solid transparent;
 }
-.cete_panel_tabs button[aria-pressed=true] { color: var(--cete-accent); font-weight: 650; }
+.cete_panel_tabs button[aria-pressed=true] {
+  color: var(--cete-accent);
+  font-weight: 650;
+  border-bottom-color: var(--cete-accent);
+}
 .cete_panel_tabs button:hover, .cete_patrol > button:hover, .cete_patrol_item > button:hover, .cete_product_head:has(.cete_product_toggle:hover) { background: var(--cete-hover); }
 .cete_patrol {
   flex: none; border: 1px solid var(--cete-line-strong); margin: 0 10px 8px; border-radius: 10px;
@@ -374,6 +379,9 @@ export const projectStyles = `
   min-width: 0;
 }
 .cete_proj_drawer_path code {
+  font-family: var(--cete-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
   overflow-wrap: anywhere;
   user-select: text;
   color: var(--cete-fg-2);
@@ -385,9 +393,13 @@ export const projectStyles = `
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 200px;
+  max-height: 260px;
   overflow-y: auto;
 }
+.cete_tree_node { display: flex; flex-direction: column; }
+.cete_tree_dir_btn { width: 100%; text-align: left; }
+.cete_tree_chev { color: var(--cete-fg-4); flex: none; margin-right: -2px; }
+.cete_tree_status { font-size: 11.5px; color: var(--cete-fg-4); padding: 3px 6px; }
 .cete_proj_file_item {
   display: flex;
   align-items: center;
@@ -499,9 +511,11 @@ button.cete_proj_file_name:hover { color: var(--cete-accent); text-decoration: u
     right: 0;
     top: 0;
     bottom: 0;
+    width: min(390px, 100%);
     z-index: 30;
     box-shadow: -8px 0 24px rgba(0, 0, 0, 0.16);
   }
+  .cete_proj_drawer .cete_right_resize { display: none; }
 }
 @media (max-width: 767px) {
   .cete_proj_drawer :is(.cete_proj_btn,.cete_mini_btn,.cete_proj_dir_tab,.cete_perm_pill) { min-height: 34px; }

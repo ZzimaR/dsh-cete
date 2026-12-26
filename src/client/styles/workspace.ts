@@ -1,14 +1,32 @@
 export const workspaceStyles = `
 /* Workspace navigation and shared panels */
 .cete_workspace_nav {
-  position: relative; flex: none; margin: 0 10px 12px;
-  display: grid; grid-template-columns: minmax(0, 1fr) 36px; gap: 1px 4px;
+  position: relative; flex: none; margin: 0 10px 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) 34px; gap: 2px 4px;
 }
 .cete_workspace_nav :is(button, summary) {
-  display: flex; align-items: center; gap: 10px; padding: 0 10px; width: 100%; height: 35px;
+  display: flex; align-items: center; gap: 10px; padding: 0 10px; width: 100%; height: 33px;
   border-radius: 8px; border: 0; background: transparent; justify-content: flex-start; cursor: pointer;
   color: var(--cete-fg); font: inherit; font-size: 13.5px; font-weight: 450;
   transition: color .15s, background .15s;
+}
+.cete_workspace_nav .cete_nav_badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--cete-brand, var(--cete-accent));
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.cete_workspace_nav .cete_nav_badge_run {
+  background: var(--cete-ok);
 }
 .cete_workspace_nav :is(button, summary):hover, .cete_workspace_more[open] summary { background: var(--cete-hover); }
 .cete_workspace_nav button[data-active=true] { background: var(--cete-active); color: var(--cete-accent); }
@@ -35,6 +53,31 @@ export const workspaceStyles = `
   font-size: 10px; line-height: 14px; text-align: center;
 }
 .cete_workspace_nav .cete_session_launch { font-weight: 550; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cete_workspace_nav :is(button, summary) svg { transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.15s ease; }
+  .cete_workspace_nav .cete_session_launch:hover:not(:disabled) svg { animation: cete-nav-write 0.42s ease-out; }
+  .cete_workspace_nav .cete_nav_search:not([data-memory]):hover:not(:disabled) svg { transform: scale(1.12) rotate(-10deg); }
+  .cete_workspace_nav [data-memory]:hover:not(:disabled) svg { animation: cete-nav-brain 0.48s ease-out; }
+  .cete_workspace_nav .cete_nav_inbox_btn:hover:not(:disabled) svg { animation: cete-nav-mail 0.42s ease-out; }
+  .cete_workspace_more summary:hover svg { transform: scale(1.14); }
+  .cete_sidebar_collapse_btn:hover svg { transform: translateX(-1.5px); }
+  .cete_foot_theme_btn:hover svg { transform: rotate(-22deg) scale(1.08); }
+  .cete_brand_trigger:hover .cete_logo_svg { transform: translateY(-1px) rotate(-6deg); }
+}
+@keyframes cete-nav-write {
+  0%, 100% { transform: none; }
+  30% { transform: translate(1px, -1.5px) rotate(-12deg); }
+  65% { transform: translate(-0.5px, 0.5px) rotate(6deg); }
+}
+@keyframes cete-nav-brain {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.16); }
+}
+@keyframes cete-nav-mail {
+  0%, 100% { transform: none; }
+  35% { transform: translateY(-2px) rotate(-7deg); }
+  70% { transform: translateY(0.5px) rotate(4deg); }
+}
 @media (max-height: 520px) and (hover:hover) {
   .cete_workspace_nav { margin-bottom: 4px; }
   .cete_workspace_nav :is(button, summary) { height: 30px; }

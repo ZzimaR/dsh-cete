@@ -82,10 +82,12 @@ export function ConversationHeader({
   return (
     <header className="cete_header" data-window-drag="">
       <div className="cete_header_left" data-window-drag-controls="">
-        <button type="button" className="cete_icon_btn" title={sidebarOpen ? t("收起侧栏") : t("展开侧栏")} onClick={() => setSidebarOpen(v => !v)}>
-          <Icon name="sidebar" size={16} />
-          {hasUnread && <span className="cete_unread cete_nav_unread" role="img" aria-label={t("未读消息")} />}
-        </button>
+        {!sidebarOpen && (
+          <button type="button" className="cete_icon_btn" title={t("展开侧栏")} aria-label={t("展开侧栏")} onClick={() => setSidebarOpen(true)}>
+            <Icon name="sidebar" size={16} />
+            {hasUnread && <span className="cete_unread cete_nav_unread" role="img" aria-label={t("未读消息")} />}
+          </button>
+        )}
         {selectedBot ? (
           <>
             {editing ? (
@@ -97,8 +99,8 @@ export function ConversationHeader({
               </form>
             ) : (
               <button type="button" className="cete_session_select" data-named={!!title}
-                title={sessions ? t("切换会话") : selectedName}
-                disabled={!sessions} onClick={() => sessions?.setBrowser(true)}>
+                title={sessions ? t("查看 {name} 的全部会话", { name: selectedName }) : selectedName}
+                disabled={!sessions} onClick={() => sessions?.openBrowser(selectedBot.id)}>
                 {avatarFor(selectedBot, 24, 'idle')}
                 <span className="cete_header_title" title={selectedName}>{selectedName}</span>
                 {title && <><span className="cete_crumb" aria-hidden="true">/</span><strong title={title}>{title}</strong></>}
@@ -110,29 +112,38 @@ export function ConversationHeader({
                 <Icon name="sparkle" size={14} /><span>{t("全新上下文")}</span>
               </span>}
             <div className="cete_header_meta">
-              {selectedBot.kind === 'room' ? (() => {
-                const activeMode: RoomMode = selectedBot.roomMode ?? 'relay'
-                const meta = ROOM_MODE_META[activeMode]
+              {(() => {
                 const workspace = active?.project ?? selectedBot
-                const cwdBase = workspace.cwd
+                const cwdBase = (selectedBot.kind === 'room' || selectedBot.mode === 'agent') && workspace.cwd
                   ? workspace.cwd.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || workspace.cwd
                   : ''
                 const extraCount = workspace.extraCwds?.length ?? 0
+                const cwdPill = cwdBase ? (
+                  <button
+                    type="button"
+                    className="cete_header_cwd_pill"
+                    data-active={selectedBot.kind === 'room' ? projectDrawerOpen : isBotActivityTab}
+                    title={[workspace.cwd, ...(workspace.extraCwds ?? [])].join('\n')}
+                    onClick={() => {
+                      if (selectedBot.kind === 'room') {
+                        setProjectDrawerOpen(v => !v)
+                        setModeMenuOpen(false)
+                      } else {
+                        onToggleActivity()
+                      }
+                    }}
+                  >
+                    <Icon name="folder" size={12} />
+                    <span>{cwdBase}</span>
+                    {extraCount > 0 ? <span className="cete_header_cwd_extra">+{extraCount}</span> : null}
+                  </button>
+                ) : null
+                if (selectedBot.kind !== 'room') return cwdPill
+                const activeMode: RoomMode = selectedBot.roomMode ?? 'relay'
+                const meta = ROOM_MODE_META[activeMode]
                 return (
                   <>
-                  {cwdBase ? (
-                    <button
-                      type="button"
-                      className="cete_header_cwd_pill"
-                      data-active={projectDrawerOpen}
-                      title={[workspace.cwd, ...(workspace.extraCwds ?? [])].join('\n')}
-                      onClick={() => { setProjectDrawerOpen(v => !v); setModeMenuOpen(false) }}
-                    >
-                      <Icon name="folder" size={12} />
-                      <span>{cwdBase}</span>
-                      {extraCount > 0 ? <span className="cete_header_cwd_extra">+{extraCount}</span> : null}
-                    </button>
-                  ) : null}
+                  {cwdPill}
                   <div className="cete_pop_anchor" onBlur={event => {
                     if (!event.currentTarget.contains(event.relatedTarget)) setModeMenuOpen(false)
                   }} onKeyDown={event => {
@@ -179,7 +190,7 @@ export function ConversationHeader({
                   </div>
                   </>
                 )
-              })() : null}
+              })()}
             </div>
           </>
         ) : <span className="cete_header_title">Cete</span>}

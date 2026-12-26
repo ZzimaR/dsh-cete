@@ -36,6 +36,8 @@ export interface ConfigPageProps {
   openWorkbench?: () => void
   onClose?: () => void
   onOpenTool?: (tool: 'usage' | 'schedule' | 'host' | 'guide' | 'skills') => void
+  renderInlineTool?: (tool: 'usage' | 'schedule' | 'host' | 'guide', back: () => void) => React.ReactNode
+  initialInlineTool?: 'usage' | 'schedule' | 'host' | 'guide' | null
   closeBtnRef?: React.RefObject<HTMLButtonElement | null>
 }
 
@@ -132,7 +134,7 @@ function readPreferences(value: Record<string, unknown>) {
 type Preferences = ReturnType<typeof readPreferences>
 type PreferenceKey = keyof Preferences
 
-export function ConfigPage({ onOpenTool, closeGuard, focusMemory, showPreview, view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
+export function ConfigPage({ onOpenTool, renderInlineTool, initialInlineTool = null, closeGuard, focusMemory, showPreview, view = 'page', form, openWorkbench, onClose, closeBtnRef }: ConfigPageProps) {
   useLocaleRefresh()
   ensureCeteStyles()
   const [showSettings, setShowSettings] = useState(false)
@@ -140,7 +142,8 @@ export function ConfigPage({ onOpenTool, closeGuard, focusMemory, showPreview, v
   const preferencesId = React.useId()
   const desktop = typeof window !== 'undefined' && !!window.ceteDesktop
   const prefs = useWorkbenchPreferences()
-  const [tab, setTab] = useState<SettingsTab>(desktop && !focusMemory ? 'provider' : 'preferences')
+  const [tab, setTab] = useState<SettingsTab>(initialInlineTool ? 'workbench' : desktop && !focusMemory ? 'provider' : 'preferences')
+  const [inlineTool, setInlineTool] = useState<'usage' | 'schedule' | 'host' | 'guide' | null>(initialInlineTool)
   const [query, setQuery] = useState('')
   const [compactTabs, setCompactTabs] = useState(false)
   useEffect(() => {
@@ -422,7 +425,7 @@ export function ConfigPage({ onOpenTool, closeGuard, focusMemory, showPreview, v
     storage: { label: t("存储与诊断"), subtitle: t("查看运行状态，按需清理历史记录、附件缓存或托管工作区"),
       icon: 'archive', keywords: '清理 数据 存储 历史 目录 诊断 storage data history diagnostics cleanup' + (desktop ? ' 备份 迁移 导入 恢复 backup migration restore import export' : '') },
     provider: { label: t("模型与连接"), subtitle: t("管理服务商、密钥和默认模型"),
-      icon: 'layers', keywords: '模型 连接 密钥 推理 model provider deepseek moonshot kimi qwen 阿里云 百炼 千问 zhipu 智谱 glm siliconflow 硅基流动 openai gpt google gemini groq openrouter api key reasoning effort' },
+      icon: 'cpu', keywords: '模型 连接 密钥 推理 model provider deepseek moonshot kimi qwen 阿里云 百炼 千问 zhipu 智谱 glm siliconflow 硅基流动 openai gpt google gemini groq openrouter api key reasoning effort' },
     desktop: { label: t("桌面与工具"), subtitle: t("管理工作目录、工具执行和桌面行为"),
       icon: 'wrench', keywords: '桌面 工具 工作目录 窗口 托盘 开机 通知 desktop tools workspace folder tray startup notifications' },
   }
@@ -439,7 +442,15 @@ export function ConfigPage({ onOpenTool, closeGuard, focusMemory, showPreview, v
   return (
     <div className="cete_cfg_shell" {...prefs.attributes}>
       <aside className="cete_cfg_nav" aria-label={t("设置分区")}>
-        <div id="cete-settings-title" className="cete_cfg_nav_title">{t("Cete 设置")}</div>
+        <div className="cete_cfg_nav_top" data-window-drag="">
+          {onClose ? (
+            <button type="button" className="cete_cfg_back_btn" onClick={onClose} aria-label={t("返回工作台")}>
+              <Icon name="arrowLeft" size={15} />
+              <span>{t("返回工作台")}</span>
+            </button>
+          ) : null}
+          <div id="cete-settings-title" className="cete_cfg_nav_title">{t("Cete 设置")}</div>
+        </div>
         <label className="cete_cfg_search">
           <Icon name="search" size={14} />
           <input type="search" value={query} aria-label={t("搜索设置")} placeholder={t("搜索设置")}
@@ -477,7 +488,7 @@ export function ConfigPage({ onOpenTool, closeGuard, focusMemory, showPreview, v
               data-active={tab === key}
               aria-controls={preferencesId + '-panel'}
               id={preferencesId + '-' + key}
-              onClick={() => { setTab(key); setQuery('') }}
+              onClick={() => { setTab(key); setInlineTool(null); setQuery('') }}
             >
               <Icon name={sections[key].icon} size={15} />
               <span>{sections[key].label}</span>
@@ -491,21 +502,26 @@ export function ConfigPage({ onOpenTool, closeGuard, focusMemory, showPreview, v
               {t("打开工作台")}
             </button>
           </div>
-        ) : onClose ? (
-          <div className="cete_cfg_nav_foot">
-            <button type="button" className="cete_btn" style={{ width: '100%', justifyContent: 'center' }} onClick={onClose}>
-              <Icon name="arrowLeft" size={14} />
-              <span>{t("返回工作台")}</span>
-            </button>
-          </div>
         ) : null}
       </aside>
 
       <div className="cete_cfg_main">
-        <div className="cete_cfg_main_head">
-          <div>
-            <div className="cete_cfg_main_title">{sections[tab].label}</div>
-            <div className="cete_cfg_main_sub">{sections[tab].subtitle}</div>
+        <div className="cete_cfg_main_head" data-window-drag="">
+          <div className="cete_cfg_main_head_left">
+            {tab === 'workbench' && inlineTool ? (
+              <button type="button" className="cete_btn cete_btn_ghost cete_cfg_inline_back" onClick={() => setInlineTool(null)}>
+                <Icon name="arrowLeft" size={14} />{t("返回工作台工具")}
+              </button>
+            ) : null}
+            <div className="cete_cfg_main_title">
+              {tab === 'workbench' && inlineTool
+                ? inlineTool === 'usage' ? t("用量与预算")
+                  : inlineTool === 'schedule' ? t("定时任务")
+                  : inlineTool === 'host' ? (desktop ? t("工作区工具") : t("宿主工具"))
+                  : t("使用指南")
+                : sections[tab].label}
+            </div>
+            {!(tab === 'workbench' && inlineTool) && <div className="cete_cfg_main_sub">{sections[tab].subtitle}</div>}
           </div>
           {showPreview && (
             <button type="button" className="cete_btn" onClick={() => setShowSettings(false)}>
@@ -525,17 +541,24 @@ export function ConfigPage({ onOpenTool, closeGuard, focusMemory, showPreview, v
             </button>
           ) : null}
         </div>
-        <div key={tab} className="cete_cfg_main_body" role="tabpanel" id={preferencesId + '-panel'}
+        <div key={tab + ':' + (inlineTool ?? '')} className="cete_cfg_main_body" data-wide-tool={Boolean(tab === 'workbench' && inlineTool) || undefined} role="tabpanel" id={preferencesId + '-panel'}
           aria-label={sections[tab].label}>
-          {tab === 'workbench' && onOpenTool && <div className="cete_cfg_card cete_utilities">
+          {tab === 'workbench' && inlineTool && renderInlineTool ? (
+            <div className="cete_cfg_inline_tool">
+              {renderInlineTool(inlineTool, () => setInlineTool(null))}
+            </div>
+          ) : tab === 'workbench' && (onOpenTool || renderInlineTool) && <div className="cete_cfg_card cete_utilities">
             {([
-              ['usage', 'layers', t("用量与预算"), t("查看模型用量和预算提醒")],
+              ['usage', 'chart', t("用量与预算"), t("查看模型用量和预算提醒")],
               ['schedule', 'clock', t("定时任务"), t("安排周期性工作，检查执行记录")],
               ['host', 'wrench', desktop ? t("工作区工具") : t("宿主工具"), t("查看当前对象可以使用的工具")],
               ['guide', 'book', t("使用指南"), t("学习会话、群组协作和记忆的用法")],
             ] as const).map(([tool, icon, label, detail]) =>
               <button key={tool} type="button" aria-label={label} className={tool === 'guide' ? 'cete_guide_link' : undefined}
-                onClick={() => onOpenTool(tool)}>
+                onClick={() => {
+                  if (renderInlineTool) setInlineTool(tool)
+                  else onOpenTool?.(tool)
+                }}>
                 <Icon name={icon} size={18} />
                 <span><strong>{label}</strong><small>{detail}</small></span>
                 <Icon name="chevronRight" size={15} />

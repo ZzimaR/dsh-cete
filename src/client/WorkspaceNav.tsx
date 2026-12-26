@@ -49,8 +49,34 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, onAgent, onT
         <Icon name="dshEdit" size={16} />{t("新会话")}
       </button>
       <button type="button" className="cete_nav_search" disabled={!canStart} onClick={onFind}
-        aria-label={t("查找会话")} title={t("查找会话和历史消息")}><Icon name="search" size={17} /></button>
+        aria-label={t("查找会话")} title={t("查找会话和历史消息")}><Icon name="search" size={16} /></button>
       <button type="button" className="cete_dock_btn" onClick={onMarket}><Icon name="fish" size={18} />{t("鱼才码头")}</button>
+      <button
+        type="button"
+        className="cete_nav_search"
+        data-memory=""
+        aria-label={t("记忆中心")}
+        title={t("记忆中心")}
+        data-active={mainView === 'memory' && !workspaceTool}
+        onClick={() => setMainView(mainView === 'memory' ? 'chat' : 'memory')}
+      >
+        <Icon name="brain" size={16} />
+      </button>
+      <button
+        type="button"
+        aria-label={t("任务与收件箱")}
+        title={unreadInboxCount > 0 ? t("任务与收件箱（{count} 条未读）", { count: unreadInboxCount }) : activeTasksCount > 0 ? t("任务与收件箱（{count} 个后台任务运行中）", { count: activeTasksCount }) : t("任务与收件箱")}
+        className="cete_nav_inbox_btn"
+        data-active={mainView === 'tasks' && !workspaceTool}
+        onClick={() => setMainView(mainView === 'tasks' ? 'chat' : 'tasks')}
+      >
+        <Icon name="mail" size={16} /><span className="cete_nav_label">{t("收件箱")}</span>
+        {unreadInboxCount > 0 ? (
+          <span className="cete_nav_badge">{unreadInboxCount > 99 ? '99+' : unreadInboxCount}</span>
+        ) : activeTasksCount > 0 ? (
+          <span className="cete_nav_badge cete_nav_badge_run">{activeTasksCount}</span>
+        ) : null}
+      </button>
       <details
         className="cete_workspace_more"
         ref={more}
@@ -65,8 +91,7 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, onAgent, onT
         }}
       >
         <summary ref={moreTrigger} aria-label={t("更多工作台工具")} title={t("更多工作台工具")}>
-          <Icon name="more" size={17} />
-          {unreadInboxCount > 0 && <span className="cete_more_count">{unreadInboxCount > 99 ? '99+' : unreadInboxCount}</span>}
+          <Icon name="more" size={16} />
         </summary>
         <div className="cete_pop_menu cete_tracking" {...menuHighlight} onClick={event => {
           if (more.current && (event.target as HTMLElement).closest('button')) {
@@ -76,31 +101,15 @@ export function WorkspaceNav({ canStart, onStart, onFind, onMarket, onAgent, onT
         }}>
           <button type="button" className="cete_new_btn" onClick={onAgent}><Icon name="user" size={15} />{t("新建智能体")}</button>
           <button type="button" className="cete_team_btn" onClick={onTeam}><Icon name="users" size={15} />{t("组建团队")}</button>
-          <button
-            type="button"
-            aria-label={t("任务与收件箱")}
-            title={unreadInboxCount > 0 ? t("任务与收件箱（{count} 条未读）", { count: unreadInboxCount }) : activeTasksCount > 0 ? t("任务与收件箱（{count} 个后台任务运行中）", { count: activeTasksCount }) : t("任务与收件箱")}
-            className="cete_nav_inbox_btn"
-            data-active={mainView === 'tasks' && !workspaceTool}
-            onClick={() => setMainView(mainView === 'tasks' ? 'chat' : 'tasks')}
-          >
-            <Icon name="mail" size={15} /><span className="cete_nav_label">{t("收件箱")}</span>
-            {unreadInboxCount > 0 ? (
-              <span className="cete_nav_badge">{unreadInboxCount > 99 ? '99+' : unreadInboxCount}</span>
-            ) : activeTasksCount > 0 ? (
-              <span className="cete_nav_badge cete_nav_badge_run">{activeTasksCount}</span>
-            ) : null}
-          </button>
           <hr />
           <button
             type="button"
-            data-memory=""
-            aria-label={t("记忆中心")}
-            title={t("记忆中心")}
-            data-active={mainView === 'memory' && !workspaceTool}
-            onClick={() => setMainView(mainView === 'memory' ? 'chat' : 'memory')}
+            aria-label={t("技能中心")}
+            title={t("技能中心")}
+            data-active={mainView === 'skills' && !workspaceTool}
+            onClick={() => setMainView(mainView === 'skills' ? 'chat' : 'skills')}
           >
-            <Icon name="brain" size={15} /><span className="cete_nav_label">{t("记忆")}</span>
+            <Icon name="layers" size={15} /><span>{t("技能")}</span>
           </button>
           <button
             type="button"

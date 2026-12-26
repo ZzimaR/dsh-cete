@@ -14,7 +14,7 @@ export const responsiveStyles = `
   .cete_header .cete_mode_pill > svg { width: 16px; height: 16px; }
   .cete_header .cete_header_meta .cete_pop_menu { left: auto; right: -70px; max-width: min(250px, 72cqw); }
 }
-@container conversation (max-width: 450px) {
+@container conversation (max-width: 500px) {
   .cete_header .cete_session_select[data-named=true] :is(.cete_crumb, .cete_header_title) { display: none; }
   .cete_header .cete_header_actions { gap: 0; }
   .cete_header .cete_header_actions :is(.cete_btn, .cete_icon_btn, .cete_proj_drawer_toggle) { width: 29px; min-width: 29px; padding-inline: 0; justify-content: center; }
@@ -46,7 +46,7 @@ export const responsiveStyles = `
   .cete_scroll { padding: 8px 14px 20px; }
   .cete_composer_wrap { padding: 4px 12px 12px; }
   .cete_activity_bar { flex-direction: column; align-items: flex-start; }
-  .cete_settings_modal { width: calc(100vw - 16px); height: min(86vh, 640px); }
+  .cete_settings_modal { width: 100%; height: 100%; }
   .cete_cfg_shell { flex-direction: column; min-height: 0; }
   .cete_cfg_nav { width: 100%; flex-direction: row; align-items: center; border-right: none; border-bottom: 1px solid var(--cete-line); padding: 10px 12px; overflow-x: auto; }
   .cete_cfg_nav_title, .cete_cfg_nav_foot { display: none; }

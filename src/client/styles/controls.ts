@@ -79,9 +79,9 @@ export const controlsStyles = `
 .cete_textarea {
   width: 100%;
   box-sizing: border-box;
-  border-radius: 7px;
-  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.13));
-  background: var(--dsw-alias-bg-base, transparent);
+  border-radius: 8px;
+  border: 1px solid var(--cete-line-strong);
+  background: var(--cete-surface);
   color: var(--dsw-alias-label-primary, inherit);
   font: inherit;
   font-size: 13px;
@@ -92,14 +92,16 @@ export const controlsStyles = `
 .cete_textarea { min-height: 96px; padding: 9px 10px; line-height: 1.55; resize: vertical; }
 .cete_input:focus,
 .cete_textarea:focus {
-  border-color: color-mix(in srgb, var(--cete-accent) 55%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cete-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 55%, var(--cete-line-strong));
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 14%, transparent);
 }
 .cete_input::placeholder,
 .cete_textarea::placeholder { color: var(--dsw-alias-label-caption, #9ca3af); }
 select.cete_input { padding-right: 28px; }
 :is(.cete_shell, .cete_cfg_shell) :is(input.cete_input,textarea.cete_input,.cete_textarea):focus {
-  border-color: var(--cete-accent-ring); box-shadow: none; outline: 1px solid var(--cete-accent-ring); outline-offset: -1px;
+  border-color: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 55%, var(--cete-line-strong));
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 14%, transparent);
+  outline: none;
 }
 
 .cete_field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }

@@ -494,18 +494,19 @@ export const collaborationStyles = `
 /* Interactive hero member chips */
 .cete_hero_member_card {
   display: inline-flex;
-  max-width: calc(50% - 3px);
+  max-width: min(260px, 100%);
   align-items: center;
   border-radius: 999px;
   border: 1px solid var(--cete-line);
   background: var(--cete-surface);
   overflow: hidden;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.14s ease;
 }
 @media (hover: hover) {
   .cete_hero_member_card:hover {
     border-color: var(--cete-line-strong);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+    transform: translateY(-1px);
   }
 }
 .cete_hero_member_btn {
@@ -523,6 +524,12 @@ export const collaborationStyles = `
   cursor: pointer;
 }
 .cete_hero_member_btn > span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cete_hero_member_role {
+  display: inline-flex;
+  align-items: center;
+  color: var(--cete-ok);
+  flex: none;
+}
 .cete_hero_member_card button:focus-visible { outline-offset: -2px; }
 .cete_hero_dm_btn {
   display: inline-flex;

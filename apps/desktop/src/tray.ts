@@ -49,7 +49,7 @@ export function attachPeek(tray: Tray, refresh: () => void, open: (settings: boo
       if (!panel) {
         panel = new BrowserWindow({
           width: 324, height: 316, show: false, resizable: false, frame: false, skipTaskbar: true,
-          alwaysOnTop: true, fullscreenable: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#222221' : '#f3f2ee',
+          alwaysOnTop: true, fullscreenable: false, backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1f1e' : '#f9f8f5',
           webPreferences: { partition: 'cete-peek', sandbox: true, contextIsolation: true, nodeIntegration: false,
             preload: join(__dirname, 'tray-preload.cjs') },
         })

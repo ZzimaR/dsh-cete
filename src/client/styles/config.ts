@@ -22,18 +22,28 @@ export const configStyles = `
 .cete_look_preview strong { font-size: 13px; }
 .cete_cfg_shell :is(.cete_cfg_card, .cete_cfg_nav, .cete_cfg_main_head, .cete_key_setup, .cete_setting_choice) { box-sizing: border-box; }
 .cete_cfg_shell .cete_cfg_nav { overflow-y: auto; }
-.cete_cfg_shell .cete_cfg_nav_item[data-active=true] { background: var(--cete-accent-soft); color: var(--cete-accent); }
+.cete_cfg_shell .cete_cfg_nav_item[data-active=true] {
+  background: var(--cete-session-selected);
+  color: var(--cete-fg);
+  box-shadow: 0 1px 2px light-dark(#1918150d, #00000033), 0 0 0 0.5px var(--cete-line);
+}
 .cete_cfg_shell .cete_cfg_nav_item > svg { flex-shrink: 0; }
 .cete_cfg_search {
-  display: flex; align-items: center; gap: 7px; padding: 7px 9px;
-  border: 1px solid var(--cete-line); border-radius: 9px; color: var(--cete-fg-3);
+  display: flex; align-items: center; gap: 7px; padding: 7px 10px;
+  border: 1px solid var(--cete-line); border-radius: 10px; color: var(--cete-fg-3);
   background: var(--cete-surface); margin-bottom: 6px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
-.cete_cfg_search:focus-within { border-color: var(--cete-accent-ring); box-shadow: 0 0 0 2px var(--cete-accent-soft); }
+.cete_cfg_search:focus-within {
+  border-color: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 55%, var(--cete-line-strong));
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 14%, transparent);
+}
 .cete_cfg_shell .cete_cfg_search input {
-  flex: 1; min-width: 0; background: transparent; font: inherit; font-size: 13px; outline: none;
+  flex: 1; min-width: 0; background: transparent !important; font: inherit; font-size: 13px; outline: none;
   border: 0; padding: 0; color: var(--cete-fg); line-height: 1.5;
 }
+.cete_cfg_shell .cete_cfg_search input:focus,
+.cete_cfg_shell .cete_cfg_search input:focus-visible { outline: none; box-shadow: none; }
 .cete_cfg_shell .cete_cfg_search input::placeholder { color: var(--cete-fg-3); }
 .cete_cfg_shell .cete_cfg_main_body :is(.cete_member_row, .cete_setting_choice) { min-height: 32px; white-space: normal; }
 .cete_setting_choice { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 13px; }

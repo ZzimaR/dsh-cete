@@ -218,7 +218,7 @@ export function MessageList({
       </details>
     ) : null
     return (
-      <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot" data-relay={Boolean(msg.replyToBotName)}>
+      <div key={selectedId + ":" + msg.id} data-cete-message={msg.id} className="cete_turn" data-role="bot" data-room={selectedBot.kind === 'room' || undefined} data-relay={Boolean(msg.replyToBotName)}>
         <div className="cete_turn_head">
           {taskSender ? <BotInlineChip bot={taskSender} compact onSelect={selectItem} /> : <>
           {sender.kind === 'bot' ? <button type="button" className="cete_profile_trigger"
@@ -328,7 +328,7 @@ export function MessageList({
       ? run.waiting ? 'waiting' : run.phase
       : d.text ? 'working' : 'thinking'
     return (
-      <div className="cete_turn" data-role="bot" data-live="true" data-relay={Boolean(d.replyToBotName)}>
+      <div className="cete_turn" data-role="bot" data-room={selectedBot.kind === 'room' || undefined} data-live="true" data-relay={Boolean(d.replyToBotName)}>
         <div className="cete_turn_head">
           <BotAvatar preset={d.botAvatar ?? speaker?.avatarPreset} seed={d.botId} color={d.botColor || speaker?.avatarColor || '#334155'} letter={d.botName.slice(0, 1)} size={30} state={phase} animate />
           <span className="cete_turn_name">{displayBotName(d.botId, d.botName)}</span>

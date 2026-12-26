@@ -602,13 +602,28 @@ export class CeteStore {
     return { exists: true, status: 'ok', files: entries.slice(0, previewOnly ? 256 : 60) }
   }
 
-  listWorkspaceFiles(botId: string, previewOnly = false, sessionId?: string): WorkspaceFilesSnapshot {
+  listWorkspaceFiles(botId: string, previewOnly = false, sessionId?: string, subpath?: string): WorkspaceFilesSnapshot {
     const owner = this.requireBot(botId)
     const bot = this.getSession(owner.id, sessionId).project ?? owner
     const customCwd = normalizeAndValidateCwd(bot.cwd)
     const isCustomCwd = Boolean(customCwd)
     const workspaceDir = customCwd ?? join(this.workspacesDir, owner.kind === 'room' ? 'rooms' : 'bots', owner.id.replace(/[^A-Za-z0-9._-]/g, '_'))
-    const primary = this.readWorkspaceDirEntries(customCwd ?? this.physicalWorkspacePath(workspaceDir), bot === owner && isCustomCwd, previewOnly)
+    const baseDir = customCwd ?? this.physicalWorkspacePath(workspaceDir)
+    if (subpath !== undefined && subpath !== '') {
+      const cleaned = subpath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+      const parts = cleaned.split('/').filter(Boolean)
+      if (!parts.length || parts.some(p => p === '.' || p === '..' || p.includes('\0'))) {
+        return { workspaceDir, isCustomCwd, exists: false, status: 'unreadable', files: [] }
+      }
+      const target = join(baseDir, ...parts)
+      const rel = relative(baseDir, target)
+      if (!rel || isAbsolute(rel) || rel === '..' || rel.startsWith('..' + sep)) {
+        return { workspaceDir, isCustomCwd, exists: false, status: 'unreadable', files: [] }
+      }
+      const sub = this.readWorkspaceDirEntries(target, false, previewOnly)
+      return { workspaceDir: target, isCustomCwd, ...sub }
+    }
+    const primary = this.readWorkspaceDirEntries(baseDir, bot === owner && isCustomCwd, previewOnly)
     // Chat links only need eligible files in the primary workspace, independent of the drawer limit.
     if (previewOnly) return { workspaceDir, isCustomCwd, ...primary }
     const extraCwds = normalizeExtraCwds(bot.extraCwds, workspaceDir)
@@ -1226,6 +1241,17 @@ export class CeteStore {
       const { count, preview, atMs } = this.sessionHistory(session).historySummary()
       return { ...session, messageCount: count, lastPreview: preview, lastAtMs: atMs }
     }).sort((a, b) => (b.lastAtMs ?? b.createdAtMs) - (a.lastAtMs ?? a.createdAtMs))
+  }
+
+  listAllSessions(): SessionListItem[] {
+    const items: SessionListItem[] = []
+    for (const bot of this.listBots()) {
+      for (const session of openCatalog(this.dir, bot).list()) {
+        const { count, preview, atMs } = this.sessionHistory(session).historySummary()
+        items.push({ ...session, messageCount: count, lastPreview: preview, lastAtMs: atMs })
+      }
+    }
+    return items.sort((a, b) => (b.lastAtMs ?? b.createdAtMs) - (a.lastAtMs ?? a.createdAtMs))
   }
 
   getSession(targetId: string, sessionId?: string): SessionRecord {

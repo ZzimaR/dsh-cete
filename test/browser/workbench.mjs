@@ -165,7 +165,7 @@ async function checkGuide(browser, room, bots) {
     await shell.getByText('如何验收', { exact: true }).click()
     await openUtility(shell, '使用指南')
     assert.equal(await shell.locator('.cete_starter:disabled').count(), 4)
-    await shell.getByText('返回会话', { exact: true }).click()
+    await shell.getByRole('button', { name: '返回工作台', exact: true }).click()
     await shell.locator('.cete_item').filter({ hasText: worker.name }).first().click()
     await shell.locator('.cete_suggest_item').first().click()
     assert.ok(await input.inputValue())
@@ -180,7 +180,8 @@ async function checkGuide(browser, room, bots) {
     const editor = shell.locator('.cete_editor_modal')
     await editor.getByText('共享工作目录', { exact: true }).waitFor()
     await editor.getByRole('button', { name: '关闭', exact: true }).click()
-    await shell.locator('[data-mode=review]').click()
+    await openUtility(shell, '使用指南')
+    await shell.locator('.cete_guide [data-mode=review]').click()
     await shell.locator('.cete_dispatch_tag').first().waitFor()
     assert.equal(await shell.locator('.cete_check_help[open]').count(), 0)
     assert.equal((await input.inputValue()).split('@').length, 3)
@@ -339,7 +340,7 @@ try {
     return body && body.scrollWidth <= body.clientWidth + 1
   })
   await page.setViewportSize({ width: 1360, height: 850 })
-  await usage.getByLabel('关闭').click()
+  await shell.locator('.cete_settings_modal').getByRole('button', { name: '关闭设置' }).click()
 
   const select = name => shell.locator('.cete_item').filter({ has: page.getByText(name, { exact: true }) }).click()
   const input = shell.locator('.cete_composer_input')

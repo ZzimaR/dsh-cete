@@ -163,8 +163,8 @@ export const ceteApi = {
     return res.bot
   },
 
-  async listWorkspaceFiles(botId: string, signal?: AbortSignal, previewOnly = false, sessionId?: string): Promise<WorkspaceFilesSnapshot> {
-    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`/api/cete/workspace-files?botId=${encodeURIComponent(botId)}${previewOnly ? '&preview=1' : ''}${sessionId ? '&sessionId=' + encodeURIComponent(sessionId) : ''}`, { signal })
+  async listWorkspaceFiles(botId: string, signal?: AbortSignal, previewOnly = false, sessionId?: string, subpath?: string): Promise<WorkspaceFilesSnapshot> {
+    return fetchJson<{ ok: true } & WorkspaceFilesSnapshot>(`/api/cete/workspace-files?botId=${encodeURIComponent(botId)}${previewOnly ? '&preview=1' : ''}${sessionId ? '&sessionId=' + encodeURIComponent(sessionId) : ''}${subpath ? '&subpath=' + encodeURIComponent(subpath) : ''}`, { signal })
   },
 
   async deleteBot(id: string, deleteWorkspace = false): Promise<{ workspaceRemoved?: boolean }> {
@@ -207,6 +207,9 @@ export const ceteApi = {
 
   async listSessions(botId: string): Promise<SessionListItem[]> {
     return (await fetchJson<{ sessions: SessionListItem[] }>('/api/cete/sessions?botId=' + encodeURIComponent(botId))).sessions
+  },
+  async listAllSessions(): Promise<SessionListItem[]> {
+    return (await fetchJson<{ sessions: SessionListItem[] }>('/api/cete/sessions?scope=all')).sessions
   },
 
   changeDetail(botId: string, sessionId: string | undefined, message: string, change: string, action?: 'undo' | 'redo') {
