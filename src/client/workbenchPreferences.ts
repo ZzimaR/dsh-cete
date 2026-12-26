@@ -8,7 +8,9 @@ export interface WorkbenchPreferences {
   reduceMotion: boolean
   previewDraftTitle: boolean
   recentLimit: number
+  sessionScope: 'tree' | 'all' | 'target'
   sessionSort: 'activity' | 'created' | 'title'
+  rosterSort: 'default' | 'activity' | 'name'
   sessionPreview: boolean
   showUnread: boolean
   startNewSession: boolean
@@ -18,7 +20,7 @@ export interface WorkbenchPreferences {
 
 export const defaults: WorkbenchPreferences = {
   theme: 'system', fontSize: 'default', compact: false, reduceMotion: false, sidebarLayout: 'sections',
-  previewDraftTitle: true, recentLimit: 3, showUnread: true, sessionSort: 'activity', sessionPreview: false,
+  previewDraftTitle: true, recentLimit: 3, sessionScope: 'tree', showUnread: true, sessionSort: 'activity', rosterSort: 'default', sessionPreview: false,
   startNewSession: false, defaultContextMode: 'standard', sendShortcut: 'enter',
 }
 
@@ -36,7 +38,9 @@ function read(): WorkbenchPreferences {
     if (['small', 'large'].includes(stored.fontSize)) values.fontSize = stored.fontSize
     if (['rail', 'project'].includes(stored.sidebarLayout)) values.sidebarLayout = stored.sidebarLayout
     if ([1, 3, 5, 8].includes(stored.recentLimit)) values.recentLimit = stored.recentLimit
+    if (stored.sessionScope === 'tree' || stored.sessionScope === 'target' || stored.sessionScope === 'all') values.sessionScope = stored.sessionScope
     if (['created', 'title'].includes(stored.sessionSort)) values.sessionSort = stored.sessionSort
+    if (['activity', 'name'].includes(stored.rosterSort)) values.rosterSort = stored.rosterSort
     if (stored.defaultContextMode === 'clean') values.defaultContextMode = 'clean'
     if (stored.sendShortcut === 'modifier') values.sendShortcut = 'modifier'
     return values

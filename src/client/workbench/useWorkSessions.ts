@@ -35,10 +35,20 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const [selections, setSelections] = useState(lastSelection)
   const [drafts, setDrafts] = useState<WorkSession[]>([])
   const [failed, setFailed] = useState('')
-  const [browser, setBrowser] = useState(false)
+  const [browser, setBrowserState] = useState(false)
+  const [browserScope, setBrowserScope] = useState('')
+  const [allLoaded, setAllLoaded] = useState(false)
   const [pending, setPending] = useState(new Set<string>())
   const creating = useRef(new Set<string>())
   const revisions = useRef(new Map<string, number>())
+  const setBrowser = useCallback((open: boolean) => {
+    if (open) setBrowserScope('')
+    setBrowserState(open)
+  }, [])
+  const openBrowser = useCallback((scope = '') => {
+    setBrowserScope(scope)
+    setBrowserState(true)
+  }, [])
   const [pins, setPins] = useState<Set<string>>(() => {
     try { return new Set(JSON.parse(localStorage.getItem('cete.sessions.pins') ?? '[]')) } catch { return new Set() }
   })
@@ -63,12 +73,40 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
       if (revision === revisions.current.get(id)) setFailed(id)
     }
   }, [])
+  const refreshAll = useCallback(async () => {
+    const startedAt = new Map(revisions.current)
+    try {
+      const rows = await ceteApi.listAllSessions()
+      if (!Array.isArray(rows)) return
+      const grouped = new Map<string, WorkSession[]>()
+      for (const row of rows) {
+        const list = grouped.get(row.targetId)
+        if (list) list.push(row)
+        else grouped.set(row.targetId, [row])
+      }
+      setCatalog(prev => {
+        const next = new Map(prev)
+        for (const [id, list] of grouped) {
+          if ((revisions.current.get(id) ?? 0) === (startedAt.get(id) ?? 0)) {
+            next.set(id, list)
+          }
+        }
+        return next
+      })
+      setAllLoaded(true)
+    } catch {
+      // Older hosts may not support ?scope=all; per-target refresh still works.
+    }
+  }, [])
   useEffect(() => {
-    const reload = () => void refresh(targetId)
+    const reload = () => {
+      void refresh(targetId)
+      void refreshAll()
+    }
     reload()
     window.addEventListener('focus', reload)
     return () => window.removeEventListener('focus', reload)
-  }, [targetId, refresh, browser])
+  }, [targetId, refresh, refreshAll, browser])
 
   // Never persist a provisional ID separately from its recoverable text.
   useEffect(() => {
@@ -207,8 +245,9 @@ export function useWorkSessions(targetId: string, prefs: WorkbenchPreferences) {
   const sorted = all.sort((a, b) => Number(pins.has(b.id)) - Number(pins.has(a.id)) ||
     (b.lastAtMs ?? b.updatedAtMs) - (a.lastAtMs ?? a.updatedAtMs))
   return {
-    drafts, selections, catalog, restoreDrafts, configure, openProject, createProject,
-    key, active, discardEmpty, sorted, refresh, start, choose, setMode, save, pin, pins, browser, setBrowser, titleFor,
+    drafts, selections, catalog, allLoaded, restoreDrafts, configure, openProject, createProject,
+    key, active, discardEmpty, sorted, refresh, refreshAll, start, choose, setMode, save, pin, pins,
+    browser, browserScope, setBrowser, openBrowser, titleFor,
     error: failed === targetId && Boolean(targetId), unavailable, pending: pending.has(key),
     onComposingChange: (isComposing: boolean, text: string) => setComposing(isComposing ? { id: key, title: draftTitle(text) } : undefined),
     scope: { key, sessionId, sendDraft },

@@ -1,7 +1,5 @@
 import { t } from './i18n.ts'
-import { OpenFile } from './WorkspaceLink.tsx'
-import { imageName, isPreviewName } from '../shared/workspacePreview.ts'
-import React, { useContext, useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import type { AgentPermissionPreset, WorkspaceHost, PublicBotRecord, WorkspaceFilesSnapshot } from '../shared/types.ts'
 import { ceteApi } from './api.ts'
 import { BotAvatar } from './avatars.tsx'
@@ -12,13 +10,8 @@ import { RoomTasks } from './RoomTasks.tsx'
 import { RoomFlow, RoomResults } from './RoomWork.tsx'
 import type { PatrolIssue, CollabTaskRecord } from '../shared/types.ts'
 import { WorkspaceFoldersField, initialWriteCwds, readWorkspaceFolders } from './WorkspaceFoldersField.tsx'
-
-function formatSize(bytes?: number): string {
-  if (bytes === undefined) return ''
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
+import { WorkspaceTree } from './workbench/ConversationPanel.tsx'
+import { RightPanelResize } from './workbench/SidebarResize.tsx'
 
 function memberPermMeta(preset?: AgentPermissionPreset): { label: string; tone: 'muted' | 'warn' | 'ok' | 'err' } {
   if (preset === 'read-only') return { label: t("仅查看"), tone: 'muted' }
@@ -71,7 +64,6 @@ export function ProjectDrawer({
   }, [focus, room.id])
   const [saving, setSaving] = useState(false)
   const [saveNotice, setSaveNotice] = useState('')
-  const openFile = useContext(OpenFile)
   const [workspace, setWorkspace] = useState<WorkspaceFilesSnapshot | null>(null)
   const [loadingFiles, setLoadingFiles] = useState(false)
   const [copyNotice, setCopyNotice] = useState<{ path: string; ok: boolean }>()
@@ -185,6 +177,7 @@ export function ProjectDrawer({
   const dirBaseName = (dir: string) => dir.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || dir
   return (
     <aside className="cete_proj_drawer" aria-label={t("群聊面板")} data-view={tab}>
+      <RightPanelResize />
       <div className="cete_proj_drawer_head">
         <span className="cete_proj_drawer_title">{t("群聊面板")}</span>
         <div className="cete_proj_drawer_head_acts">
@@ -255,19 +248,19 @@ export function ProjectDrawer({
           <div className="cete_proj_drawer_sec_head">
             <span>{t("共享工作区")}</span>
             <div className="cete_proj_drawer_sec_acts">
-              <button
+              {!folders && <button
                 type="button"
                 className="cete_proj_btn"
                 disabled={bound || savingCwd}
                 onClick={() => {
                   setCwdError('')
                   if (bound) return
-                  setFolders(folders ? null : { cwd: room.cwd ?? '', extraCwds: room.extraCwds ?? [], writeCwds: initialWriteCwds(room) })
+                  setFolders({ cwd: room.cwd ?? '', extraCwds: room.extraCwds ?? [], writeCwds: initialWriteCwds(room) })
                 }}
               >
-                {bound ? t("会话项目") : folders ? t("取消") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
-              </button>
-              {activeDir?.workspaceDir ? (
+                {bound ? t("会话项目") : (workspace?.isCustomCwd ? t("更换目录") : t("绑定目录"))}
+              </button>}
+              {!folders && activeDir?.workspaceDir ? (
                 <button
                   type="button"
                   className="cete_proj_btn"
@@ -277,9 +270,9 @@ export function ProjectDrawer({
                   {copyNotice?.path === activeDir.workspaceDir ? copyNotice.ok ? t("已复制") : t("复制失败") : t("复制路径")}
                 </button>
               ) : null}
-              <button type="button" className="cete_proj_btn" disabled={loadingFiles} onClick={() => void loadFiles()}>
+              {!folders && <button type="button" className="cete_proj_btn" disabled={loadingFiles} onClick={() => void loadFiles()}>
                 {loadingFiles ? '…' : t("刷新")}
-              </button>
+              </button>}
             </div>
           </div>
           {folders ? (
@@ -293,13 +286,17 @@ export function ProjectDrawer({
               {cwdError ? <div className="cete_modal_error">{cwdError}</div> : null}
               <div className="cete_proj_drawer_row">
                 <span className="cete_hint">{window.ceteDesktop ? t("频道中的 Agent 共用这个工作区。") : t("附加目录会同步注册到 DSH 权限，终端与最终执行仍由 DSH 控制")}</span>
-                <button type="submit" className="cete_btn cete_btn_primary" disabled={savingCwd}>
-                  {savingCwd ? t("保存中…") : t("保存目录")}
-                </button>
+                <div className="cete_workspace_actions">
+                  <button type="button" className="cete_btn cete_proj_btn" disabled={savingCwd} onClick={() => { setFolders(null); setCwdError('') }}>
+                    {t("取消")}
+                  </button>
+                  <button type="submit" className="cete_btn cete_btn_primary" disabled={savingCwd}>
+                    {savingCwd ? t("保存中…") : t("保存目录")}
+                  </button>
+                </div>
               </div>
             </form>
-          ) : null}
-          {activeDir ? (
+          ) : activeDir ? (
             <>
               {workspaceDirs.length > 1 ? (
                 <div className="cete_proj_dir_tabs" role="tablist" aria-label={t("工作目录切换")}>
@@ -354,24 +351,7 @@ export function ProjectDrawer({
               ) : activeDir.files.length === 0 ? (
                 <div className="cete_hint">{t("目录中还没有文件。Agent 成员在此频道创建或修改的文件会显示在这里。")}</div>
               ) : (
-                <ul className="cete_proj_file_list">
-                  {activeDir.files.map(f => {
-                    const previewable = activeDir.isPrimary && f.kind === 'file' && isPreviewName(f.name)
-                      && f.size !== undefined && f.size <= (imageName.test(f.name) ? 4 * 1024 * 1024 : 256 * 1024)
-                    const label = <>
-                        <span className="cete_proj_file_ico" data-dir={f.kind === 'dir' || undefined}>
-                          <Icon name={f.kind === 'dir' ? 'folder' : 'file'} size={13} />
-                        </span>
-                        <span>{f.name}</span>
-                    </>
-                    return <li key={f.name} className="cete_proj_file_item">
-                      {previewable ? <button type="button" className="cete_proj_file_name" title={f.name}
-                        onClick={e => openFile({ room: room.id, file: f.name, trigger: e.currentTarget })}>{label}</button>
-                        : <span className="cete_proj_file_name" title={f.name}>{label}</span>}
-                      {f.size !== undefined ? <span className="cete_proj_file_size">{formatSize(f.size)}</span> : null}
-                    </li>
-                  })}
-                </ul>
+                <WorkspaceTree botId={room.id} sessionId={sessionId} files={activeDir.files} canPreview={activeDir.isPrimary} showSize />
               )}
             </>
           ) : (

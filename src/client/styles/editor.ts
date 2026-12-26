@@ -91,7 +91,9 @@ export const editorStyles = `
 }
 .cete_prompt_panel .cete_prompt_input {
   resize: none;
-  font-family: var(--cete-mono);
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.65;
 }
 .cete_prompt_preview {
   background: var(--cete-subtle);
@@ -134,6 +136,19 @@ export const editorStyles = `
 .cete_modal_tab[data-active="true"] {
   color: var(--cete-accent);
   font-weight: 650;
+}
+.cete_modal_tab[data-active="true"]::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--cete-accent);
+}
+.cete_editor_modal .cete_field > .cete_btn {
+  align-self: flex-start;
 }
 .cete_modal_tab_badge {
   display: inline-flex;
@@ -497,7 +512,6 @@ export const editorStyles = `
   .cete_wizard .cete_modal_body { padding: 4px 14px 15px; }
   .cete_wizard_row { grid-template-columns: minmax(0, 1fr); }
 }
-.cete_editor_modal[data-compact=true] { height: auto; min-height: min(420px, calc(100dvh - 48px)); }
 
 .cete_member_list .cete_member_pick {
   border-color: transparent;

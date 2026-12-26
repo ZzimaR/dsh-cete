@@ -139,7 +139,7 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
                 resize(width + (e.key === 'ArrowLeft' ? 3 : -3))
               }
             }} />
-          <header className="cete_preview_bar">
+          <header className="cete_preview_bar" data-window-drag="">
             <div className="cete_preview_tabs" role="tablist" aria-label={t("预览标签页")}>
               {tabs.map((tab, index) => {
                 const selected = current === tab.id
@@ -159,14 +159,15 @@ export function DeliveryPreview({ view, children, sessionId, onPreview, onLayout
                     {lang && lang.length <= 4 ? <span className="cete_file_kind" data-lang={lang} aria-hidden="true">{lang.toUpperCase()}</span>
                       : <Icon name={tab.file ? 'file' : 'globe'} size={15} />}
                     <bdi>{label(tab)}</bdi>
+                    {tab.file?.change && <span className="cete_tab_diff_tag">{t("差异")}</span>}
                   </button>
                   {tabs.length > 1 && <button className="cete_icon_btn" type="button"
                     aria-label={t("关闭标签页 {name}", { name: label(tab) })} onClick={() => close(tab)}><Icon name="close" size={13} /></button>}
                 </div>
               })}
             </div>
-            <button className="cete_icon_btn" type="button" title={t("新网页")} aria-label={t("新网页")}
-              onClick={() => open({ trigger: currentTab.trigger })}><Icon name="plus" size={16} /></button>
+            {!window.ceteDesktop && <button className="cete_icon_btn" type="button" title={t("新网页")} aria-label={t("新网页")}
+              onClick={() => open({ trigger: currentTab.trigger })}><Icon name="plus" size={16} /></button>}
             <button className="cete_icon_btn cete_file_expand" type="button" title={expand} aria-label={expand}
               onClick={() => setWide(!wide)}><Icon name={wide ? 'minimize' : 'maximize'} size={16} /></button>
             <button type="button" className="cete_icon_btn" title={t("关闭预览")} aria-label={t("关闭预览")}

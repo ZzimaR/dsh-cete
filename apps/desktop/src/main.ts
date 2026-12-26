@@ -22,6 +22,21 @@ protocol.registerSchemesAsPrivileged([{
   scheme: 'cete', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true },
 }])
 
+function isDarkTheme() {
+  return appearance.theme === 'dark' || (appearance.theme === 'system' && nativeTheme.shouldUseDarkColors)
+}
+function syncWindowChrome() {
+  if (!window || window.isDestroyed()) return
+  const dark = isDarkTheme()
+  window.setBackgroundColor(dark ? '#1f1f1e' : '#f9f8f5')
+  if (process.platform !== 'darwin' && typeof window.setTitleBarOverlay === 'function') {
+    window.setTitleBarOverlay({
+      color: '#00000000',
+      symbolColor: dark ? '#eeede9' : '#242423',
+      height: 51,
+    })
+  }
+}
 let window: BrowserWindow | undefined
 let tray: Tray | undefined
 let appearance: DesktopAppearance = { language: 'zh', theme: 'system' }
@@ -187,6 +202,8 @@ function registerSettings(backups: BackupManager) {
     const { language, theme } = value
     if ((language !== 'zh' && language !== 'en') || !['light', 'dark', 'system'].includes(theme)) return
     appearance = { language, theme }
+    nativeTheme.themeSource = theme
+    syncWindowChrome()
     refreshTrayMenu()
     peek?.hide()
   })
@@ -256,11 +273,22 @@ async function start() {
   registerSettings(backups)
   Menu.setApplicationMenu(null)
   window = new BrowserWindow({
-    width: 1290, height: 860, minWidth: 420, minHeight: 530, backgroundColor: nativeTheme.shouldUseDarkColors ? '#222221' : '#f3f2ee',
+    width: 1290, height: 860, minWidth: 420, minHeight: 530, backgroundColor: nativeTheme.shouldUseDarkColors ? '#1f1f1e' : '#f9f8f5',
     title: 'Cete', icon, show: false,
+    ...(process.platform === 'darwin'
+      ? { titleBarStyle: 'hiddenInset' as const, trafficLightPosition: { x: 14, y: 18 } }
+      : {
+          titleBarStyle: 'hidden' as const,
+          titleBarOverlay: {
+            color: '#00000000',
+            symbolColor: nativeTheme.shouldUseDarkColors ? '#eeede9' : '#242423',
+            height: 51,
+          },
+        }),
     webPreferences: { preload: join(__dirname, 'preload.cjs'), contextIsolation: true, sandbox: true,
       nodeIntegration: false, webSecurity: true, webviewTag: false },
   })
+  nativeTheme.on('updated', syncWindowChrome)
   window.webContents.on('will-navigate', event => event.preventDefault())
   window.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url) && window) {

@@ -3,27 +3,29 @@ export const foundationStyles = `
 .cete_shell, .cete_cfg_shell, .cete_tool_card {
   /* Inherit the host's active color scheme, including manual theme changes.
      Scope the compatibility colors to Cete and its nested controls. */
-  --cete-canvas: light-dark(#f3f2ee, #222221);
-  --cete-rail: light-dark(#e4e3de, #191918);
-  --cete-surface: light-dark(#fffefa, #2b2b29);
-  --cete-surface-2: light-dark(#eeede9, #323230);
-  --cete-session-selected: light-dark(#ffffff, #393937);
-  --cete-accent: light-dark(#20201f, #f5f4ef);
+  --cete-canvas: light-dark(#f9f8f5, #1f1f1e);
+  --cete-rail: light-dark(#f1f0ec, #191918);
+  --cete-surface: light-dark(#ffffff, #282826);
+  --cete-surface-2: light-dark(#f3f2ee, #30302e);
+  --cete-session-selected: light-dark(#ffffff, #343431);
+  --cete-accent: light-dark(#1d1d1c, #f5f4ef);
   --cete-on-accent: light-dark(#ffffff, #1b1b1a);
-  --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 8%, transparent);
-  --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 65%, transparent);
-  --cete-fg: light-dark(#242423, #eeede9);
-  --cete-fg-2: light-dark(#474744, #d0cfca);
-  --cete-fg-3: light-dark(#605f5c, #b6b5b0);
-  --cete-fg-4: light-dark(#646360, #a9a8a4);
-  --cete-line: light-dark(#26252019, #f4f3ed1c);
-  --cete-line-strong: light-dark(#26252033, #f4f3ed36);
-  --cete-hover: light-dark(#2222200e, #f4f3ed15);
+  --cete-accent-soft: color-mix(in srgb, var(--cete-accent) 7%, transparent);
+  --cete-accent-ring: color-mix(in srgb, var(--cete-accent) 55%, transparent);
+  --cete-fg: light-dark(#1d1d1c, #f0efe9);
+  --cete-fg-2: light-dark(#3d3d3a, #d4d3cd);
+  --cete-fg-3: light-dark(#575652, #a8a7a2);
+  --cete-fg-4: light-dark(#757470, #888782);
+  --cete-line: light-dark(#1d1d1a14, #f4f3ed18);
+  --cete-line-strong: light-dark(#1d1d1a29, #f4f3ed30);
+  --cete-hover: light-dark(#1d1d1a0a, #f4f3ed12);
   --cete-active: var(--cete-accent-soft);
   --cete-subtle: color-mix(in srgb, var(--cete-fg) 5%, transparent);
-  --cete-peach: var(--cete-fg-2);
-  --cete-sky: var(--cete-fg-2);
-  --cete-amber: light-dark(#884a0c, #f3bf71);
+  --cete-peach: light-dark(#c25e1e, #f4a261);
+  --cete-sky: light-dark(#2563eb, #60a5fa);
+  --cete-amber: light-dark(#b45309, #f5bd5c);
+  --cete-brand: light-dark(#2e5be8, #709bff);
+  --cete-brand-soft: color-mix(in srgb, var(--cete-brand) 11%, transparent);
   --dsw-alias-bg-base: var(--cete-canvas);
   --dsw-specific-sidebar-fill: var(--cete-rail);
   --dsw-specific-bubble: color-mix(in srgb, var(--cete-accent) 9%, var(--cete-surface));
@@ -40,13 +42,13 @@ export const foundationStyles = `
   --dsw-alias-border-l2: var(--cete-line);
   --dsw-alias-border-l3: var(--cete-line-strong);
   --dsw-alias-state-business-primary: var(--cete-accent);
-  --dsw-alias-state-success-primary: var(--cete-fg-2);
-  --dsw-alias-state-error-primary: light-dark(#ae253a, #ff92a2);
-  --dsw-alias-state-done-primary: var(--cete-fg-3);
-  --cete-mono: var(--ds-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace);
-  --cete-ok: var(--dsw-alias-state-success-primary, #3757ab);
+  --dsw-alias-state-success-primary: light-dark(#157a49, #52d191);
+  --dsw-alias-state-error-primary: light-dark(#c8233c, #ff8f9f);
+  --dsw-alias-state-done-primary: light-dark(#4f46e5, #a5b4fc);
+  --cete-mono: var(--ds-font-family-code, 'Cascadia Mono', 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Microsoft YaHei UI', 'PingFang SC', monospace);
+  --cete-ok: var(--dsw-alias-state-success-primary, #157a49);
   --cete-err: var(--dsw-alias-state-error-primary, #dc2626);
-  --cete-done: var(--dsw-alias-state-done-primary, #7c3aed);
+  --cete-done: var(--dsw-alias-state-done-primary, #4f46e5);
   --cete-sidebar-w: 258px;
   --cete-content-width: 760px;
   --cete-r-sm: 8px;
@@ -60,7 +62,7 @@ export const foundationStyles = `
   display: flex;
   background: var(--dsw-alias-bg-base, #ffffff);
   color: var(--cete-fg);
-  font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  font-family: var(--dsw-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', sans-serif);
   font-size: var(--dsh-content-font-size, 14px);
   overflow: hidden;
   position: relative;
@@ -73,10 +75,24 @@ export const foundationStyles = `
   box-sizing: border-box;
 }
 
-.cete_shell :is(button, a, summary, [tabindex], input, select, textarea):focus-visible,
-.cete_cfg_shell :is(button, input, select, textarea):focus-visible {
+.cete_shell :is(button, a, summary, [tabindex], select):focus-visible,
+.cete_cfg_shell :is(button, select):focus-visible {
   outline: 2px solid var(--cete-accent);
   outline-offset: 2px;
+}
+.cete_shell :is(input, textarea),
+.cete_cfg_shell :is(input, textarea) {
+  color-scheme: inherit;
+  background-clip: padding-box;
+}
+.cete_shell :is(input, textarea):focus-visible,
+.cete_cfg_shell :is(input, textarea):focus-visible {
+  outline: none;
+}
+.cete_shell :is(input, textarea):-webkit-autofill,
+.cete_cfg_shell :is(input, textarea):-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px var(--cete-surface) inset;
+  -webkit-text-fill-color: var(--cete-fg);
 }
 .cete_shell ::-webkit-scrollbar { width: 8px; height: 8px; }
 .cete_shell ::-webkit-scrollbar-thumb {

@@ -25,7 +25,13 @@ function Portrait({ name, url }: { name: string; url?: string }) {
   </span>
 }
 
-export function Viewer({ identity, onRefresh, onSettings }: { identity?: ViewerIdentity; onRefresh: () => void; onSettings: () => void }) {
+export function Viewer({ identity, subtitle, statusTone, onRefresh, onSettings }: {
+  identity?: ViewerIdentity
+  subtitle?: string
+  statusTone?: 'ok' | 'warn'
+  onRefresh: () => void
+  onSettings: () => void
+}) {
   const [nickname, setNickname] = useState(localName)
   const [draft, setDraft] = useState<string>()
   const [open, setOpen] = useState(false)
@@ -64,9 +70,12 @@ export function Viewer({ identity, onRefresh, onSettings }: { identity?: ViewerI
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) close()
   }}>
     <button className="cete_viewer" type="button" ref={trigger} aria-expanded={open} aria-controls={open ? panel : undefined}
-      title={name} onClick={() => open ? close() : setOpen(true)}>
+      title={subtitle ? `${name} · ${subtitle}` : name} onClick={() => open ? close() : setOpen(true)}>
       <Portrait key={identity?.avatarUrl} name={identity ? identity.name ?? '' : nickname} url={identity?.avatarUrl} />
-      <bdi>{name}</bdi><Icon name="chevronDown" size={13} />
+      <span className="cete_viewer_copy">
+        <span className="cete_viewer_row"><bdi>{name}</bdi><Icon name="chevronDown" size={12} /></span>
+        {subtitle && <span className="cete_viewer_sub" data-tone={statusTone}><i aria-hidden="true" />{subtitle}</span>}
+      </span>
     </button>
     {open && <div id={panel} className="cete_viewer_options cete_tracking" {...menuHighlight}>
       <small>{identity?.source ?? (temporary ? t("仅本次有效") : t("本机资料"))}</small>

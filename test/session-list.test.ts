@@ -40,3 +40,28 @@ test('a matching active session remains visible even when outside the configured
   assert.deepEqual(list('active', 'title', 2, 'zeta'), ['pinned', 'zeta'])
   assert.deepEqual(list('active', 'created', 2, 'foreign'), ['pinned', 'draft'])
 })
+
+test('global recent sessions suppress untouched empty legacy rows and keep row count stable across target switches', () => {
+  const crossRows: WorkSession[] = [
+    row('lead-1', 10, { targetId: 'lead', messageCount: 5, lastAtMs: 500 }),
+    row('lead-2', 9, { targetId: 'lead', messageCount: 3, lastAtMs: 400 }),
+    row('lead-3', 8, { targetId: 'lead', messageCount: 2, lastAtMs: 300 }),
+    row('moby-1', 7, { targetId: 'moby', messageCount: 1, lastAtMs: 200 }),
+    row('legacy:orca', 20, { targetId: 'orca', legacy: true, title: '', messageCount: 0, updatedAtMs: 999 }),
+  ]
+  const pick = (selected: string) => sessionList(crossRows, '*', selected, new Set(), 'active', { sessionSort: 'activity', recentLimit: 3 }, r => r.title || '原有会话').map(r => r.id)
+  // Switching from lead (3 sessions) to idle orca (0 messages) keeps the exact same 3 rows.
+  assert.deepEqual(pick('lead-1'), ['lead-1', 'lead-2', 'lead-3'])
+  assert.deepEqual(pick('legacy:orca'), ['lead-1', 'lead-2', 'lead-3'])
+  // Switching to moby (1 real session outside top 3) swaps slot 3 so count stays 3.
+  assert.deepEqual(pick('moby-1'), ['lead-1', 'lead-2', 'moby-1'])
+  // Fresh workspace with zero substantive sessions falls back to the active session (always 1 row).
+  const emptyRows: WorkSession[] = [
+    row('legacy:lead', 1, { targetId: 'lead', legacy: true, title: '', messageCount: 0 }),
+    row('legacy:moby', 2, { targetId: 'moby', legacy: true, title: '', messageCount: 0 }),
+  ]
+  assert.deepEqual(
+    sessionList(emptyRows, '*', 'legacy:moby', new Set(), 'active', { sessionSort: 'activity', recentLimit: 3 }, r => r.title || '原有会话').map(r => r.id),
+    ['legacy:moby'],
+  )
+})

@@ -46,7 +46,10 @@ export function WorkspaceTools(props: Props) {
       <section className="cete_modal cete_workspace_modal" role="dialog" aria-modal="true" aria-labelledby="cete_workspace_tool_title">
         <div className="cete_modal_head">
           <div className="cete_modal_title" id="cete_workspace_tool_title">{window.ceteDesktop && tool === 'host' ? t("工作区工具") : TITLES[tool]}</div>
-          <button className="cete_icon_btn" autoFocus onClick={onClose} title={t("关闭")}><Icon name="close" size={16} /></button>
+          <div className="cete_workspace_actions">
+            <button type="button" className="cete_btn cete_btn_ghost" onClick={onClose}><Icon name="arrowLeft" size={14} />{t("返回")}</button>
+            <button type="button" className="cete_icon_btn" autoFocus onClick={onClose} title={t("关闭")}><Icon name="close" size={16} /></button>
+          </div>
         </div>
         <div className="cete_modal_body">
           {tool === 'search' ? <HistorySearch bots={props.bots} onSelect={props.onSelect} /> : null}
@@ -161,7 +164,7 @@ function MemoryIndex({ bots, onEditBot }: Pick<Props, 'bots' | 'onEditBot'>) {
   )
 }
 
-function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSelect'> & { skills: SkillRecord[] }) {
+export function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSelect'> & { skills: SkillRecord[] }) {
   const [state, setState] = useState<Awaited<ReturnType<typeof ceteApi.schedules>>>({ tasks: [], runs: [] })
   const [draft, setDraft] = useState<Omit<ScheduledTask, 'id' | 'nextAtMs'> & { id?: string }>({
     name: '', botId: '', prompt: '', skillIds: [], intervalMinutes: 60, cron: '', enabled: true,
@@ -321,7 +324,7 @@ function ScheduleEditor({ bots, skills, onSelect }: Pick<Props, 'bots' | 'onSele
   )
 }
 
-function HostTools({ current, hostReady, showSubagents, onFillExample, onEditBot }: Props) {
+export function HostTools({ current, hostReady, showSubagents, onFillExample, onEditBot }: Pick<Props, 'current' | 'hostReady' | 'showSubagents' | 'onFillExample' | 'onEditBot'>) {
   const agent = current?.kind === 'bot' ? current : null
   const [search, setSearch] = useState('')
   const [tools, setTools] = useState<Awaited<ReturnType<typeof ceteApi.listHostTools>> | null>(null)

@@ -52,6 +52,9 @@ export function WorkbenchOptions({ section }: { section: 'appearance' | 'session
         onChange={sidebarLayout => updatePreferences({ sidebarLayout })} />
       <Options label={t("最近会话数量")} value={prefs.recentLimit} options={[1, 3, 5, 8].map(value => [value, String(value)])}
         onChange={recentLimit => updatePreferences({ recentLimit })} />
+      <Options<WorkbenchPreferences['sessionScope']> label={t("会话视图")} value={prefs.sessionScope}
+        options={[['tree', t("角色下展开")], ['all', t("顶部全局")], ['target', t("顶部当前对象")]]}
+        onChange={sessionScope => updatePreferences({ sessionScope })} />
       <Switch label={t("紧凑列表")} value={prefs.compact} onChange={compact => updatePreferences({ compact })} />
       <Switch label={t("显示未读提示")} value={prefs.showUnread} onChange={showUnread => updatePreferences({ showUnread })} />
     </div> : <div className="cete_cfg_card">
@@ -76,7 +79,7 @@ export function WorkbenchOptions({ section }: { section: 'appearance' | 'session
       </span>
       <button type="button" className="cete_btn" onClick={() => updatePreferences(appearance ? {
         theme: defaults.theme, fontSize: defaults.fontSize, reduceMotion: defaults.reduceMotion,
-        compact: defaults.compact, showUnread: defaults.showUnread, recentLimit: defaults.recentLimit, sidebarLayout: defaults.sidebarLayout,
+        compact: defaults.compact, showUnread: defaults.showUnread, recentLimit: defaults.recentLimit, sessionScope: defaults.sessionScope, sidebarLayout: defaults.sidebarLayout,
         sessionSort: defaults.sessionSort, sessionPreview: defaults.sessionPreview,
       } : {
         startNewSession: defaults.startNewSession, defaultContextMode: defaults.defaultContextMode,

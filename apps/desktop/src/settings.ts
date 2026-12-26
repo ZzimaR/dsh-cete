@@ -1,6 +1,6 @@
 import { safeStorage } from 'electron'
 import { readFileSync, renameSync, writeFileSync, existsSync, realpathSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { DesktopSettings, SettingsPatch } from '../../../src/shared/desktop.ts'
 
 import { isProvider, official, providers, validModel, type ProviderId } from '../../../src/shared/providers.ts'
@@ -105,8 +105,15 @@ export class Preferences {
     apply(next, patch)
     if (typeof patch.defaultWorkspace === 'string') {
       const folder = patch.defaultWorkspace.trim()
-      if (folder && (!statSync(folder).isDirectory() || realpathSync.native(folder) !== folder)) throw Error('请选择有效的物理目录。')
-      next.defaultWorkspace = folder
+      if (folder) {
+        const normalized = resolve(folder)
+        const real = realpathSync.native(normalized)
+        const samePath = process.platform === 'win32' ? real.toLowerCase() === normalized.toLowerCase() : real === normalized
+        if (!statSync(real).isDirectory() || !samePath) throw Error('请选择有效的物理目录。')
+        next.defaultWorkspace = real
+      } else {
+        next.defaultWorkspace = ''
+      }
     }
     let key = ''
     let storage: DesktopSettings['credentialStorage'] = 'none'

@@ -14,7 +14,7 @@ export const responsiveStyles = `
   .cete_header .cete_mode_pill > svg { width: 16px; height: 16px; }
   .cete_header .cete_header_meta .cete_pop_menu { left: auto; right: -70px; max-width: min(250px, 72cqw); }
 }
-@container conversation (max-width: 450px) {
+@container conversation (max-width: 500px) {
   .cete_header .cete_session_select[data-named=true] :is(.cete_crumb, .cete_header_title) { display: none; }
   .cete_header .cete_header_actions { gap: 0; }
   .cete_header .cete_header_actions :is(.cete_btn, .cete_icon_btn, .cete_proj_drawer_toggle) { width: 29px; min-width: 29px; padding-inline: 0; justify-content: center; }

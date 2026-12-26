@@ -8,6 +8,10 @@ import type { DesktopSettings } from '../../../src/shared/desktop.ts'
 
 const host = window.ceteDesktop!
 installLocaleBridge()
+document.documentElement.dataset.ceteDesktop = 'true'
+if (/Mac/i.test(navigator.platform || navigator.userAgent)) {
+  document.documentElement.dataset.ceteMac = 'true'
+}
 
 function App({ initial }: { initial: DesktopSettings }) {
   useLocaleRefresh()

@@ -101,6 +101,7 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
   const [notice, setNotice] = useState('')
   const [removing, setRemoving] = useState(false)
   const [listed, setListed] = useState<string[]>([])
+  const [workspaceDraft, setWorkspaceDraft] = useState<string | null>(null)
   const modelInput = useRef<HTMLInputElement>(null)
   const keyInput = useRef<HTMLInputElement>(null)
   const bridge = window.ceteDesktop
@@ -115,9 +116,26 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
     setNotice('')
     try {
       const folder = await bridge.chooseFolder()
-      if (folder) await save({ defaultWorkspace: folder })
+      if (folder && await save({ defaultWorkspace: folder })) {
+        setWorkspaceDraft(null)
+        setNotice(t("已保存默认目录"))
+      }
     } catch { setNotice(t("无法选择工作目录。")) }
     finally { setPending(false) }
+  }
+  const saveWorkspacePath = async (raw: string) => {
+    const next = raw.trim()
+    setNotice('')
+    if (next === settings.defaultWorkspace) {
+      setWorkspaceDraft(null)
+      return
+    }
+    if (await save({ defaultWorkspace: next })) {
+      setWorkspaceDraft(null)
+      setNotice(next ? t("已保存默认目录") : t("已重置默认目录"))
+    } else {
+      setNotice(t("请输入有效的本地目录路径。"))
+    }
   }
   const test = async () => {
     setNotice('')
@@ -228,12 +246,26 @@ export function DesktopOptions({ section }: { section: 'provider' | 'desktop' })
       <div className="cete_cfg_card">
         <div className="cete_card_title">{t("工作目录与工具")}</div>
         <div className="cete_hint">{t("默认目录仅用于新建的角色和频道，已有工作区不受影响。")}</div>
-        <div className="cete_key_setup">
-          <input readOnly className="cete_input" aria-label={t("默认工作目录")} value={settings.defaultWorkspace} placeholder={t("未指定")} />
+        <form className="cete_key_setup" onSubmit={event => {
+          event.preventDefault()
+          void saveWorkspacePath(workspaceDraft ?? settings.defaultWorkspace)
+        }}>
+          <input
+            className="cete_input"
+            aria-label={t("默认工作目录")}
+            spellCheck={false}
+            disabled={disabled}
+            value={workspaceDraft ?? settings.defaultWorkspace}
+            onChange={e => { setWorkspaceDraft(e.target.value); setNotice('') }}
+            placeholder={t("输入绝对路径或点击右侧选择目录")}
+          />
+          {workspaceDraft !== null && workspaceDraft.trim() !== settings.defaultWorkspace && (
+            <button type="submit" className="cete_btn cete_btn_primary" disabled={disabled}>{t("保存")}</button>
+          )}
           <button type="button" className="cete_btn" disabled={disabled} onClick={() => void pickFolder()}><Icon name="folder" size={14} />{t("选择目录")}</button>
-          {settings.defaultWorkspace && <button type="button" className="cete_btn" disabled={disabled}
-            onClick={() => void save({ defaultWorkspace: '' })}>{t("重置")}</button>}
-        </div>
+          {(settings.defaultWorkspace || workspaceDraft) && <button type="button" className="cete_btn" disabled={disabled}
+            onClick={() => { setWorkspaceDraft(null); void saveWorkspacePath('') }}>{t("重置")}</button>}
+        </form>
         {notice && <span role="status" className="cete_hint">{notice}</span>}
         <Options label={t("每轮最大工具步数")} value={settings.maxToolSteps} disabled={disabled}
           options={Array.from({ length: 32 }, (_, index) => [index + 1, String(index + 1)])}

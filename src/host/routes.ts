@@ -102,7 +102,11 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
       requestBody: 'buffered',
       fetch: wrap(async req => {
         if (req.method === 'GET') {
-          const target = new URL(req.url).searchParams.get('botId')
+          const url = new URL(req.url)
+          if (url.searchParams.get('scope') === 'all') {
+            return jsonResponse({ ok: true, sessions: store.listAllSessions() })
+          }
+          const target = url.searchParams.get('botId')
           if (!target) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
           return jsonResponse({ ok: true, sessions: store.listSessions(target) })
         }
@@ -514,7 +518,7 @@ function createRoutes(runtime: CeteRuntime): ConnectionFetchRoute[] {
         const url = new URL(req.url, 'http://localhost')
         const botId = url.searchParams.get('botId')?.trim()
         if (!botId) throw new CeteError('Missing botId.', 'CETE_INVALID_ARGS')
-        return jsonResponse({ ok: true, ...store.listWorkspaceFiles(botId, url.searchParams.get('preview') === '1', url.searchParams.get('sessionId') ?? undefined) })
+        return jsonResponse({ ok: true, ...store.listWorkspaceFiles(botId, url.searchParams.get('preview') === '1', url.searchParams.get('sessionId') ?? undefined, url.searchParams.get('subpath') ?? undefined) })
       }),
     },
     {

@@ -29,23 +29,26 @@ export function PickerMenu({ id, label, children, onDismiss, anchor }: {
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
+  const placeNow = () => {
+    const panel = ref.current
+    const group = anchor ? document.getElementById(anchor) : panel?.parentElement?.querySelector('.cete_model_picker')
+    if (!panel || !group) return
+    const rect = group.getBoundingClientRect()
+    panel.style.left = Math.max(8, Math.min((anchor ? rect.left : rect.right - panel.offsetWidth), innerWidth - panel.offsetWidth - 8)) + 'px'
+    panel.style.top = Math.max(8, rect.top - panel.offsetHeight - 7) + 'px'
+  }
   useLayoutEffect(() => {
     const panel = ref.current
     const group = anchor ? document.getElementById(anchor) : panel?.parentElement?.querySelector('.cete_model_picker')
     if (!open || !panel || !group) return
-    const place = () => {
-      const rect = group.getBoundingClientRect()
-      panel.style.left = Math.max(8, Math.min((anchor ? rect.left : rect.right - panel.offsetWidth), innerWidth - panel.offsetWidth - 8)) + 'px'
-      panel.style.top = Math.max(8, rect.top - panel.offsetHeight - 7) + 'px'
-    }
-    place()
-    const observer = new ResizeObserver(place)
+    placeNow()
+    const observer = new ResizeObserver(placeNow)
     observer.observe(panel)
     observer.observe(group)
-    window.addEventListener('resize', place)
+    window.addEventListener('resize', placeNow)
     return () => {
       observer.disconnect()
-      window.removeEventListener('resize', place)
+      window.removeEventListener('resize', placeNow)
     }
   }, [open, anchor])
   return <div ref={ref} id={id} popover="auto" role="dialog" aria-label={label} className="cete_model_menu"
@@ -53,6 +56,7 @@ export function PickerMenu({ id, label, children, onDismiss, anchor }: {
     onToggle={event => {
       const panel = event.currentTarget
       const shown = panel.matches(':popover-open')
+      if (shown) placeNow()
       setOpen(shown)
       if (!shown) return onDismiss?.()
       const focus = panel.querySelector<HTMLElement>('input[type=range], [aria-pressed=true]') ?? panel.querySelector('button')

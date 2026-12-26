@@ -379,8 +379,12 @@ export const selectStyles = `
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .cete_tag_input:focus-within {
-  border-color: color-mix(in srgb, var(--cete-accent) 55%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cete-accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 60%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cete-brand, var(--cete-accent)) 12%, transparent);
+}
+.cete_shell .cete_tag_field:focus-visible,
+.cete_cfg_shell .cete_tag_field:focus-visible {
+  outline: none;
 }
 .cete_tag_chip {
   display: inline-flex;

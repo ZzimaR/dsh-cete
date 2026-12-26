@@ -13,13 +13,14 @@ interface BrowserProps {
   sessions: WorkSessions
   bots: PublicBotRecord[]
   targetId: string
+  initialScope?: string
   titleFor: (row: WorkSession) => string
   choose: (row: WorkSession) => void
   onHistorySelect: (targetId: string, sessionId?: string) => void
 }
 
-export function SessionBrowser({ sessions, bots, targetId, titleFor, choose, onHistorySelect }: BrowserProps) {
-  const [scope, setScope] = useState('')
+export function SessionBrowser({ sessions, bots, targetId, initialScope = '', titleFor, choose, onHistorySelect }: BrowserProps) {
+  const [scope, setScope] = useState(initialScope)
   const [groups] = useState(readChannelGroups)
   const [loading, setLoading] = useState(false)
   const [query, setQuery] = useState('')

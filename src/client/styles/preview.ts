@@ -15,8 +15,8 @@ export const previewStyles = `
 }
 .cete_preview_grip:is(:hover, :active, :focus-visible)::after { background: var(--cete-accent-ring); }
 .cete_preview_bar {
-  display: flex; align-items: center; gap: 4px; padding: 6px 12px;
-  min-height: max(58px, var(--dsh-frame-top-clearance, 58px)); border-bottom: 1px solid var(--cete-line);
+  display: flex; align-items: center; gap: 4px; padding: 0 12px;
+  height: max(52px, var(--dsh-frame-top-clearance, 52px)); border-bottom: 1px solid var(--cete-line);
 }
 .cete_preview_tabs {
   display: flex; align-items: center; gap: 3px; flex: 1; min-width: 0;
@@ -37,6 +37,10 @@ export const previewStyles = `
 .cete_preview_tabs .cete_icon_btn { width: 22px; height: 22px; }
 .cete_shell .cete_preview_tabs button:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .cete_file_kind { flex: none; color: var(--cete-fg-3); font: 650 11px/1 var(--cete-mono); }
+.cete_tab_diff_tag {
+  flex: none; padding: 1px 5px; border-radius: 4px; font-size: 10px; font-weight: 600;
+  background: var(--cete-brand-soft, var(--cete-accent-soft)); color: var(--cete-brand, var(--cete-accent));
+}
 .cete_file_kind:is([data-lang=ts],[data-lang=tsx]) { color: light-dark(#2861ae,#8cbfff); }
 .cete_file_kind:is([data-lang=js],[data-lang=jsx],[data-lang=mjs],[data-lang=cjs]) { color: light-dark(#8a5900,#f3cc66); }
 .cete_preview_pane:not([hidden]) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
@@ -87,7 +91,11 @@ export const previewStyles = `
 .cete_file_source {
   --gutter: calc(var(--digits) * 1ch + 32px);
   padding: 14px 12px 24px 14px;
-  font: 13.5px/1.72 Consolas, 'SFMono-Regular', monospace; tab-size: 2; white-space: pre;
+  font-family: var(--cete-mono);
+  font-size: 13px;
+  line-height: 1.72;
+  tab-size: 2;
+  white-space: pre;
 }
 .cete_file_source:has(.cete_source_line) {
   padding-left: calc(var(--gutter) + 14px);

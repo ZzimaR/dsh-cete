@@ -58,7 +58,7 @@ button.cete_md_ref:hover { text-decoration-style: solid; }
   color: var(--dsw-alias-label-secondary, #4b5563);
 }
 .cete_md code {
-  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, monospace);
+  font-family: var(--cete-mono);
   font-size: 0.9em;
   padding: 1px 5px;
   border-radius: var(--dsw-radius-xs, 4px);
@@ -97,7 +97,7 @@ button.cete_md_ref:hover { text-decoration-style: solid; }
   margin: 0;
   padding: 14px 16px;
   overflow-x: auto;
-  font-family: var(--ds-font-family-code, ui-monospace, SFMono-Regular, monospace);
+  font-family: var(--cete-mono);
   font-size: max(13.5px, var(--dsh-code-font-size, 13.5px));
   line-height: 1.55;
 }

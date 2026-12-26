@@ -71,6 +71,11 @@ export function SessionListMenu({ inbox, switchList, filter, setFilter, unreadOn
         <Options label={t("通知状态")} value={Number(unreadOnly)} options={[[0, t("全部")], [1, t("未读")]]}
           onChange={value => setUnreadOnly(Boolean(value))} />
       </div> : <>
+        <div><Icon name="users" size={15} />
+          <Options<WorkbenchPreferences['sessionScope']> label={t("会话视图")} value={prefs.sessionScope}
+            options={[['tree', t("角色下展开")], ['all', t("顶部全局")], ['target', t("顶部当前对象")]]}
+            onChange={sessionScope => updatePreferences({ sessionScope })} />
+        </div>
         <div><Icon name="arrowDown" size={15} />
           <Options<WorkbenchPreferences['sessionSort']> label={t("排序方式")} value={prefs.sessionSort}
             options={[['activity', t("最近活跃")], ['created', t("最新创建")], ['title', t("按标题")]]}
