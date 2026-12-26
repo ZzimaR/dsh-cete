@@ -38,6 +38,8 @@ try {
   await page.goto(CETE_WEB_URL)
   await page.getByRole('button', { name: /^(Continue|继续)$/ }).first().click({ timeout: 2500 }).catch(() => {})
   await prepareCouncil(page)
+  // Keep the channel uncached even when the host sorts rooms first.
+  await page.evaluate(() => localStorage.setItem('cete.lastTarget', 'bot-architect'))
   await page.addLocatorHandler(page.locator('[role=presentation] > [aria-hidden=true]').first(), async mask => {
     const proceed = page.getByRole('button', { name: /^(Continue|继续)$/ }).first()
     if (await proceed.isVisible()) await proceed.click({ timeout: 1000 }).catch(() => {})
@@ -66,7 +68,31 @@ try {
   await editor.dispatchEvent('compositionend')
   await recent.filter({ hasText: '登录权限评审' }).waitFor()
   await snapshot('session-clean')
-  await target('鲸群议会').click()
+  // Hold the first channel response across a resize. No DM titles or actions may survive the switch.
+  const rosterTop = () => shell.locator('.cete_channel_navigation').evaluate(el => el.getBoundingClientRect().top)
+  const wide = page.viewportSize()
+  const smaller = { width: 1050, height: 720 }
+  const before = await rosterTop()
+  await page.setViewportSize(smaller)
+  const resized = await rosterTop()
+  await page.setViewportSize(wide)
+  const gate = Promise.withResolvers()
+  await page.route('**/api/cete/sessions?botId=room-council', async route => {
+    await gate.promise
+    await route.continue()
+  }, { times: 1 })
+  try {
+    await target('鲸群议会').click()
+    await shell.locator('.cete_sessions_recent[aria-busy=true]').waitFor()
+    assert.equal(await recent.count(), 0)
+    assert.equal(await rosterTop(), before)
+    await page.setViewportSize(smaller)
+    assert.equal(await rosterTop(), resized)
+  } finally {
+    gate.resolve()
+    await page.setViewportSize(wide)
+  }
+  await recent.first().waitFor()
   await editor.fill('Room draft')
   await target('Moby').click()
   assert.equal(await editor.inputValue(), '登录权限评审')

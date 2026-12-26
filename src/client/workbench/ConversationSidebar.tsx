@@ -21,6 +21,24 @@ function relativeTime(ts?: number): string {
   return `${Math.floor(diff / 86_400_000)}d`
 }
 
+// Remember only the number of detail lines, never another target's text or pixel heights.
+// An uncached target can be superseded by another one before either request finishes.
+function RecentPlaceholders({ rows, loading, preview }: {
+  rows: WorkSession[]; loading: boolean; preview: boolean
+}) {
+  const [layout, setLayout] = useState<number[]>([])
+  if (!loading) {
+    const lines = rows.map(row => Number(Boolean(row.project)) + Number(preview && Boolean(row.lastPreview)))
+    if (lines.length !== layout.length || lines.some((count, i) => count !== layout[i])) setLayout(lines)
+    return null
+  }
+  return layout.map((count, i) => (
+    <div key={i} className="cete_session_placeholder" aria-hidden="true">
+      <span>&nbsp;{Array.from({ length: count }, (_, line) => <em key={line}>&nbsp;</em>)}</span>
+    </div>
+  ))
+}
+
 interface Props {
   sessions: WorkSessions
   titleFor: (row: WorkSession) => string
@@ -87,6 +105,7 @@ export function ConversationSidebar({
   const filter = sidebarLayout === 'project' && projects.includes(project) ? project : '*'
   const visible = filter === '*' ? sessions.sorted : sessions.sorted.filter(row => projectOf(row) === filter)
   const recent = sessionList(visible, selectedId, sessions.key, sessions.pins, status, prefs, titleFor)
+  const loadingRecent = !sessions.catalog.has(selectedId) && !sessions.error && !recent.length
   const rooms = allRooms.filter(room => filter === '*' || filter === (room.cwd ?? '') || visible.some(row => row.targetId === room.id))
 
   const channels = new Map<string, PublicBotRecord[]>()
@@ -197,7 +216,7 @@ export function ConversationSidebar({
       {children}
 
       <div ref={roster} className="cete_sidebar_scroll">
-        {selected && !minimal && <div className="cete_sessions_recent">
+        {selected && !minimal && <div className="cete_sessions_recent" aria-busy={!collapsed.recent && !inbox && loadingRecent}>
           <div className="cete_recent_bar">
             <button type="button" className="cete_recent_head" aria-expanded={!collapsed.recent} onClick={() => toggle('recent')}>
               <Icon name={collapsed.recent ? 'chevronRight' : 'chevronDown'} size={12} />
@@ -217,7 +236,8 @@ export function ConversationSidebar({
           </div>
           {!collapsed.recent && inbox && <SidebarInbox unreadCount={unreadInboxCount} unreadOnly={unreadOnly}
             limit={prefs.recentLimit} preview={prefs.sessionPreview} openInbox={openInbox} />}
-          {!collapsed.recent && !inbox && !recent.length && status !== 'active' &&
+          {!collapsed.recent && !inbox && <RecentPlaceholders rows={recent} loading={loadingRecent} preview={prefs.sessionPreview} />}
+          {!collapsed.recent && !inbox && !loadingRecent && !recent.length && status !== 'active' &&
             <button type="button" className="cete_text_action" onClick={() => setStatus('active')}>{t("无匹配会话，清除筛选")}</button>}
           {!collapsed.recent && !inbox && recent.map(row => (
             <button type="button" key={row.id} className="cete_session_row" aria-current={row.id === sessions.key}

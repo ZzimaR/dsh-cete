@@ -11,7 +11,7 @@ export const sessionStyles = `
 .cete_group_rail button[aria-pressed=true] { background: var(--cete-active); color: var(--cete-accent); }
 .cete_group_rail span:not(.cete_av) { max-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cete_channel_project { margin: 4px 0; max-width: 100%; }
-.cete_sessions_recent { margin-bottom: 14px; }
+.cete_sessions_recent { margin-bottom: 14px; overflow-anchor: none; }
 .cete_sidebar .cete_sidebar_scroll {
   padding-inline: 10px 3px; scrollbar-gutter: stable; scrollbar-width: auto;
 }
@@ -56,7 +56,7 @@ export const sessionStyles = `
   .cete_sessions_recent { margin-bottom: 5px; }
   .cete_sidebar .cete_section + .cete_section { margin-top: 5px; }
 }
-.cete_recent_head, .cete_session_row, .cete_channels_head, .cete_session_select, .cete_session_hit, .cete_session_excerpt button {
+.cete_recent_head, .cete_session_row, .cete_session_placeholder, .cete_channels_head, .cete_session_select, .cete_session_hit, .cete_session_excerpt button {
   border: 0; display: flex; gap: 7px; align-items: center; font: inherit; font-size: 13px;
   text-align: left; background: transparent; color: var(--cete-fg); border-radius: 8px;
   width: 100%; padding: 7px 9px; min-width: 0; cursor: pointer;
@@ -70,7 +70,8 @@ export const sessionStyles = `
 .cete_session_hit > *, .cete_session_excerpt span, .cete_session_filters .cete_segment_opt {
   min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
-.cete_session_row { min-height: 34px; line-height: 1.4; gap: 11px; padding-inline: 11px; font-size: 13.5px; }
+.cete_session_row, .cete_session_placeholder { min-height: 34px; line-height: 1.4; gap: 11px; padding-inline: 11px; font-size: 13.5px; }
+.cete_session_placeholder { visibility: hidden; }
 .cete_recent_head:hover { color: var(--cete-fg); }
 .cete_session_row svg { color: var(--cete-fg-3); }
 .cete_session_row[aria-current=true] {
@@ -142,7 +143,7 @@ export const sessionStyles = `
 .cete_sessions_browser textarea.cete_input { display: block; margin: 8px 0; min-height: 110px; resize: vertical; }
 .cete_modal.cete_group_form { display: flex; flex-direction: column; gap: 12px; padding: 20px; width: min(360px, 100%); }
 .cete_group_form > div { display: flex; gap: 6px; }
-.cete_session_row em {
+.cete_session_row em, .cete_session_placeholder em {
   display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 2px;
   font-size: 12px; font-style: normal; font-weight: 400; color: var(--cete-fg-3);
 }
