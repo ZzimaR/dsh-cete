@@ -1987,4 +1987,5 @@ export const en: Record<string, string> = {
   "引用 {name}": "Replying to {name}",
   "取消引用": "Clear quote",
   "跳转到原消息": "Jump to original message",
+  "{name} 正在执行团队任务，此处私信可独立并行回复。": "{name} is running a team task; direct messages here can reply in parallel.",
 }

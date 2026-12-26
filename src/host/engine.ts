@@ -162,7 +162,7 @@ export class CeteRuntime {
     this.outbox = new MessageOutbox(this.tasks.database, store,
       options => this.ask(options),
       (room, members, item) => this.dispatchDuringRun(room, members, item),
-      target => this.findActiveRunForTarget(target),
+      (target, sessionId) => this.findActiveRunForTarget(target, sessionId),
     )
     this.scheduler = new AgentScheduler(store.dataDir, ownerId => {
       if (this.disposed) return
@@ -286,7 +286,8 @@ export class CeteRuntime {
     // under the task lease, before a worker can perform any side effects.
     const reviewer = task.reviewPhase && task.acceptance?.reviewer
       ? this.store.getBot(task.acceptance.reviewer.id) : undefined
-    const releaseAgent = reviewer ? this.scheduler.tryExclusive(reviewer) : this.scheduler.tryAcquire(owner)
+    const slotScope = `${task.conversationId}::${task.sessionId ?? '__legacy__'}`
+    const releaseAgent = reviewer ? this.scheduler.tryExclusive(reviewer, slotScope) : this.scheduler.tryAcquire(owner, slotScope)
     if (!releaseAgent) {
       this.tasks.markReady(task.id)
       return
@@ -467,15 +468,20 @@ export class CeteRuntime {
     return this.activeRuns.size
   }
 
-  private findActiveRunForTarget(botId: string): ActiveRun | undefined {
+  private findActiveRunForTarget(botId: string, sessionId?: string, exactSession = false): ActiveRun | undefined {
     for (const run of this.activeRuns.values()) {
-      if (run.botId === botId) return run
+      if (run.botId !== botId) continue
+      if (exactSession) {
+        if (run.sessionId === sessionId) return run
+      } else if (sessionId === undefined || run.sessionId === sessionId) {
+        return run
+      }
     }
     return undefined
   }
 
-  getActiveRunIdForTarget(botId: string): string | undefined {
-    return this.findActiveRunForTarget(botId)?.runId
+  getActiveRunIdForTarget(botId: string, sessionId?: string, exactSession = false): string | undefined {
+    return this.findActiveRunForTarget(botId, sessionId, exactSession)?.runId
   }
 
   cancelRun(runId: string): boolean {
