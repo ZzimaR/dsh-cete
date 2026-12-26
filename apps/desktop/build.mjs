@@ -1,4 +1,5 @@
 import { build } from 'esbuild'
+import { Resvg } from '@resvg/resvg-js'
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -8,6 +9,32 @@ process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const require = createRequire(import.meta.url)
 const manifest = require('./package.json')
 const prod = { 'process.env.NODE_ENV': '"production"' }
+
+async function buildIcons() {
+  // Render the transparent source directly. The market screenshot has a white matte.
+  const svg = await readFile('../../icon.svg')
+  const sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256]
+  const directory = Buffer.alloc(6 + 16 * sizes.length)
+  directory.writeUInt16LE(1, 2)
+  directory.writeUInt16LE(sizes.length, 4)
+  let offset = directory.length
+  const frames = sizes.map((size, index) => {
+    const image = new Resvg(svg, { fitTo: { mode: 'width', value: size }, font: { loadSystemFonts: false } }).render()
+    const png = image.asPng()
+    const entry = 6 + 16 * index
+    // ICO stores a dimension of 256 as zero.
+    directory[entry] = directory[entry + 1] = size % 256
+    directory.writeUInt16LE(1, entry + 4)
+    directory.writeUInt16LE(32, entry + 6)
+    directory.writeUInt32LE(png.length, entry + 8)
+    directory.writeUInt32LE(offset, entry + 12)
+    offset += png.length
+    return png
+  })
+  await writeFile('dist/icon.png', frames.at(-1))
+  await writeFile('dist/icon.ico', Buffer.concat([directory, ...frames]))
+}
+
 await mkdir('dist', { recursive: true })
 await Promise.all([
   build({
@@ -31,7 +58,7 @@ await Promise.all([
   }),
   copyFile('src/tray.html', 'dist/tray.html'),
   copyFile('src/index.html', 'dist/index.html'),
-  copyFile('../../docs/screenshots/market-icon.png', 'dist/icon.png'),
+  buildIcons(),
   copyFile('../../LICENSE', 'dist/LICENSE'),
   writeFile('dist/package.json', JSON.stringify({
     name: manifest.name, productName: 'Cete', main: 'main.cjs',
@@ -40,17 +67,6 @@ await Promise.all([
 ])
 if (process.argv.includes('--pack')) {
   const { packager } = await import('@electron/packager')
-  const icon = await readFile('dist/icon.png')
-  const header = Buffer.alloc(22)
-  header.writeUInt16LE(1, 2)
-  header.writeUInt16LE(1, 4)
-  header[6] = icon.readUInt32BE(16) % 256
-  header[7] = icon.readUInt32BE(20) % 256
-  header.writeUInt16LE(1, 10)
-  header.writeUInt16LE(32, 12)
-  header.writeUInt32LE(icon.length, 14)
-  header.writeUInt32LE(header.length, 18)
-  await writeFile('dist/icon.ico', Buffer.concat([header, icon]))
   const output = await packager({
     dir: join(process.cwd(), 'dist'), out: 'out', name: 'Cete', platform: 'win32',
     arch: 'x64', electronVersion: manifest.devDependencies.electron,
